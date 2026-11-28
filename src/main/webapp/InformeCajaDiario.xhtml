@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Informe de Caja e Ingresos Diario (Administración > Reportes e Informes).
+    Diseño: "Plantilla Informe/informe-gym.html" (estilos en css/informe-caja.css).
+    Controlador: InformeCajaBean (informeCajaBean) -> InformeCajaFACADE -> InformeCajaDAO.
+-->
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+    xmlns:ui="jakarta.faces.facelets" xmlns:h="jakarta.faces.html"
+    xmlns:f="jakarta.faces.core" xmlns:a="jakarta.faces.passthrough"
+    template="/WEB-INF/templates/principal.xhtml">
+    <ui:param name="menuOpcion" value="informeCaja" />
+    <ui:param name="menuSubmenu" value="" />
+    <ui:param name="b" value="#{informeCajaBean}" />
+    <ui:define name="title">Informe de Caja e Ingresos Diario | Xport Fitness Gym</ui:define>
+    <ui:define name="styles">
+        <link rel="stylesheet" href="#{request.contextPath}/css/informe-caja.css?v=1" />
+    </ui:define>
+    <ui:define name="content">
+        <main class="informe-gym">
+
+            <!-- Barra de acciones (no se imprime) -->
+            <h:form id="formInforme" prependId="false" styleClass="action-bar no-print">
+                <span class="preview-label"><i class="fa-solid fa-eye"></i> Informe de Caja e Ingresos Diario</span>
+                <div class="filtro-informe">
+                    <label for="fechaInforme">Fecha:</label>
+                    <h:inputText id="fechaInforme" value="#{b.fecha}" a:type="date" a:max="#{b.hoy}" a:required="required">
+                        <f:convertDateTime type="localDate" pattern="yyyy-MM-dd" />
+                    </h:inputText>
+                    <div class="acciones-informe">
+                        <h:commandLink action="#{b.consultar}" styleClass="btn-print btn-consultar">
+                            <i class="fa-solid fa-magnifying-glass"></i> Consultar
+                        </h:commandLink>
+                        <button type="button" class="btn-print" onclick="window.print()">
+                            <i class="fa-solid fa-print"></i> Imprimir / Guardar PDF
+                        </button>
+                    </div>
+                </div>
+            </h:form>
+            <h:messages globalOnly="true" styleClass="mensajes-informe no-print" />
+
+            <!-- Hoja A4 -->
+            <div class="report-container">
+
+                <header class="report-header">
+                    <div class="brand-section">
+                        <div class="brand-logo"><i class="fa-solid fa-dumbbell"></i></div>
+                        <div class="brand-info">
+                            <h1>Xport Fitness Gym</h1>
+                            <p>Sistema Integral de Gestión Deportiva</p>
+                        </div>
+                    </div>
+                    <div class="doc-meta">
+                        <span class="doc-badge">INFORME OFICIAL</span>
+                        <p><strong>Código:</strong> #{b.codigoInforme}</p>
+                        <p><strong>Fecha:</strong> #{b.fechaLarga}</p>
+                        <p><strong>Generado por:</strong> #{empty b.generadoPor ? sessionScope.usuario : b.generadoPor}</p>
+                        <p><strong>Emitido:</strong> #{b.generadoTexto}</p>
+                    </div>
+                </header>
+
+                <div class="report-banner">
+                    <div class="banner-title">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <h2>INFORME DE CAJA E INGRESOS DIARIO</h2>
+                    </div>
+                    <div class="banner-period"><span>Fecha: #{b.fechaCorta}</span></div>
+                </div>
+
+                <!-- Resumen financiero -->
+                <section class="financial-summary">
+                    <div class="kpi-top-row">
+                        <div class="kpi-card kpi-featured">
+                            <div class="kpi-icon-box"><i class="fa-solid fa-sack-dollar"></i></div>
+                            <div class="kpi-details">
+                                <span class="kpi-label">Total Ingresos del Día</span>
+                                <div class="kpi-value-row">
+                                    <span class="kpi-value-lg">S/ <h:outputText value="#{b.totalIngresos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                                    <span class="badge-status #{b.estadoCaja eq 'CERRADA' ? 'badge-active' : (b.estadoCaja eq 'ABIERTA' ? 'badge-info' : 'badge-warning')}">CAJA #{b.estadoCaja}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="kpi-card kpi-effectiveness">
+                            <div class="kpi-details">
+                                <span class="kpi-label">Efectividad de Cobro (Cobrado / Vendido)</span>
+                                <div class="kpi-value-row">
+                                    <span class="kpi-value highlight-blue"><h:outputText value="#{b.efectividad}"><f:convertNumber pattern="0.0" locale="en_US" /></h:outputText>%</span>
+                                    <span class="kpi-trend positive"><i class="fa-solid fa-arrow-trend-up"></i> #{b.tendencia}</span>
+                                </div>
+                                <div class="progress-bar-bg">
+                                    <div class="progress-bar-fill" style="width: #{b.efectividad}%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="kpi-bottom-row">
+                        <div class="kpi-card">
+                            <span class="kpi-label">Total Ingresos por Membresías</span>
+                            <div class="kpi-value-row">
+                                <span class="kpi-value">S/ <h:outputText value="#{b.membresias}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                                <span class="kpi-sub"><h:outputText value="#{b.porcMembresias}"><f:convertNumber pattern="0.0" locale="en_US" /></h:outputText>%</span>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <span class="kpi-label">Total Ingresos Ventas</span>
+                            <div class="kpi-value-row">
+                                <span class="kpi-value">S/ <h:outputText value="#{b.productos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                                <span class="kpi-sub"><h:outputText value="#{b.porcProductos}"><f:convertNumber pattern="0.0" locale="en_US" /></h:outputText>%</span>
+                            </div>
+                        </div>
+                        <div class="kpi-card kpi-alert-border">
+                            <span class="kpi-label">Total Cuentas por Cobrar</span>
+                            <div class="kpi-value-row">
+                                <span class="kpi-value text-warning">S/ <h:outputText value="#{b.cuentasPorCobrar}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                                <span class="badge-status #{b.cuentasPorCobrar gt 0 ? 'badge-warning' : 'badge-active'}">#{b.cuentasPorCobrar gt 0 ? 'PENDIENTE' : 'AL DÍA'}</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Parámetros -->
+                <section class="content-card">
+                    <div class="card-header"><h3>PARÁMETROS Y DETALLES DEL INFORME</h3></div>
+                    <div class="card-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <label>Sede:</label>
+                                <div class="info-box">#{b.sede}</div>
+                            </div>
+                            <div class="info-item">
+                                <label>Módulos Auditados:</label>
+                                <div class="info-box">Membresías, Punto de Venta y Caja</div>
+                            </div>
+                            <div class="info-item">
+                                <label>Método de Pago Predominante:</label>
+                                <div class="info-box">#{b.formaPagoPredominante}</div>
+                            </div>
+                            <div class="info-item">
+                                <label>Estado de Caja:</label>
+                                <div class="info-box">#{b.estadoCajaDetalle}</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Desglose de movimientos -->
+                <section class="content-card">
+                    <div class="card-header flex-between">
+                        <h3>DESGLOSE DE MOVIMIENTOS DEL DÍA</h3>
+                        <span class="record-count">Registros: <strong>#{b.movimientos.size()}</strong></span>
+                    </div>
+                    <div class="card-body tabla-scroll">
+                        <p class="table-subtitle">Detalle consolidado de operaciones registradas en membresías, ventas de productos y saldos pendientes.</p>
+                        <table class="gym-table">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Concepto / Descripción</th>
+                                    <th>Categoría</th>
+                                    <th class="text-right">Monto (S/)</th>
+                                    <th class="text-center">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <ui:fragment rendered="#{empty b.movimientos}">
+                                    <tr class="fila-vacia"><td colspan="5">No hay movimientos registrados en esta fecha.</td></tr>
+                                </ui:fragment>
+                                <ui:repeat value="#{b.movimientos}" var="m">
+                                    <tr>
+                                        <td class="code-col">#{m.codigo}</td>
+                                        <td>#{m.concepto}</td>
+                                        <td>#{m.categoria}</td>
+                                        <td class="text-right #{m.pendiente ? 'text-warning' : ''}"><h:outputText value="#{m.monto}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-center"><span class="badge-status #{m.pendiente ? 'badge-warning' : 'badge-active'}">#{m.estado}</span></td>
+                                    </tr>
+                                </ui:repeat>
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="3" class="text-right"><strong>TOTAL INGRESOS RECAUDADOS DEL DÍA:</strong></td>
+                                    <td class="text-right total-amount"><strong>S/ <h:outputText value="#{b.totalIngresos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></strong></td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Caja por turnos -->
+                <section class="content-card">
+                    <div class="card-header flex-between">
+                        <h3>MOVIMIENTO DE CAJA POR TURNO</h3>
+                        <span class="record-count">Turnos: <strong>#{b.turnos.size()}</strong></span>
+                    </div>
+                    <div class="card-body tabla-scroll">
+                        <table class="gym-table">
+                            <thead>
+                                <tr>
+                                    <th>Turno</th>
+                                    <th>Responsable</th>
+                                    <th class="text-center">Apertura</th>
+                                    <th class="text-center">Cierre</th>
+                                    <th class="text-right">Caja Inicial</th>
+                                    <th class="text-right">Gastos</th>
+                                    <th class="text-right">Efectivo al Cierre</th>
+                                    <th class="text-center">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <ui:fragment rendered="#{empty b.turnos}">
+                                    <tr class="fila-vacia"><td colspan="8">No hubo apertura de caja en esta fecha.</td></tr>
+                                </ui:fragment>
+                                <ui:repeat value="#{b.turnos}" var="t">
+                                    <tr>
+                                        <td class="code-col">#{b.nombreTurno(t.turno)}</td>
+                                        <td>#{t.responsable}</td>
+                                        <td class="text-center">#{t.horaIni}</td>
+                                        <td class="text-center">#{t.abierta ? '--' : t.horaCierre}</td>
+                                        <td class="text-right"><h:outputText value="#{t.montoInicial}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{t.gastos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right">
+                                            <ui:fragment rendered="#{t.abierta}">--</ui:fragment>
+                                            <ui:fragment rendered="#{not t.abierta}"><h:outputText value="#{t.efectivoCierre}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></ui:fragment>
+                                        </td>
+                                        <td class="text-center"><span class="badge-status #{t.abierta ? 'badge-info' : 'badge-active'}">#{t.abierta ? 'ABIERTA' : 'CERRADA'}</span></td>
+                                    </tr>
+                                </ui:repeat>
+                            </tbody>
+                            <ui:fragment rendered="#{not empty b.turnos}">
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5" class="text-right"><strong>TOTAL GASTOS DEL DÍA:</strong></td>
+                                        <td class="text-right total-amount"><strong><h:outputText value="#{b.gastos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></strong></td>
+                                        <td colspan="2"></td>
+                                    </tr>
+                                </tfoot>
+                            </ui:fragment>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Comprobantes del día -->
+                <section class="content-card">
+                    <div class="card-header flex-between">
+                        <h3>COMPROBANTES EMITIDOS</h3>
+                        <span class="record-count">Registros: <strong>#{b.comprobantes.size()}</strong></span>
+                    </div>
+                    <div class="card-body tabla-scroll">
+                        <table class="gym-table">
+                            <thead>
+                                <tr>
+                                    <th>Hora</th>
+                                    <th>Comprobante</th>
+                                    <th>Cliente</th>
+                                    <th>Condición</th>
+                                    <th class="text-right">Total</th>
+                                    <th class="text-right">Saldo</th>
+                                    <th class="text-center">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <ui:fragment rendered="#{empty b.comprobantes}">
+                                    <tr class="fila-vacia"><td colspan="7">No se emitieron comprobantes en esta fecha.</td></tr>
+                                </ui:fragment>
+                                <ui:repeat value="#{b.comprobantes}" var="c">
+                                    <tr>
+                                        <td class="code-col"><h:outputText value="#{c.fechaHora}"><f:convertDateTime type="localDateTime" pattern="hh:mm a" locale="en_US" /></h:outputText></td>
+                                        <td>#{c.tipoDocumento}<br /><small>#{c.comprobanteTexto}</small></td>
+                                        <td>#{c.cliente}</td>
+                                        <td>#{c.condPago}</td>
+                                        <td class="text-right"><h:outputText value="#{c.total}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right #{c.pendiente ? 'text-warning' : ''}"><h:outputText value="#{c.saldo}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-center">
+                                            <span class="badge-status #{c.anulado ? 'badge-danger' : (c.pendiente ? 'badge-warning' : 'badge-active')}">#{c.anulado ? 'ANULADO' : (c.pendiente ? 'PENDIENTE' : 'PAGADO')}</span>
+                                        </td>
+                                    </tr>
+                                </ui:repeat>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Observaciones -->
+                <section class="content-card">
+                    <div class="card-header"><h3>OBSERVACIONES Y CONCLUSIONES</h3></div>
+                    <div class="card-body">
+                        <ui:repeat value="#{b.observaciones}" var="o">
+                            <p class="notes-text">#{o}</p>
+                        </ui:repeat>
+                    </div>
+                </section>
+
+                <footer class="report-footer">
+                    <div class="footer-bottom">
+                        <span>Xport Fitness Gym - Documento generado automáticamente por el sistema.</span>
+                        <span>#{b.codigoInforme}</span>
+                    </div>
+                </footer>
+            </div>
+        </main>
+    </ui:define>
+</ui:composition>

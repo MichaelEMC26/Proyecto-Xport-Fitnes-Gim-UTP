@@ -124,9 +124,7 @@
                                     <i class="fa-solid fa-fingerprint"></i> <span>#{clienteBean.tieneHuella ? 'Volver a capturar' : 'Capturar huella'}</span>
                                 </button>
                             </div>
-                            <p class="foto-ayuda" id="huellaEstado">#{clienteBean.tieneHuella
-                                ? 'Huella registrada.'
-                                : 'Sin huella. Presione Capturar huella y coloque el dedo 3 veces en el lector ZK9500.'}</p>
+                            <p class="foto-ayuda" id="huellaEstado">#{clienteBean.tieneHuella ? 'Huella registrada.' : 'Sin huella. Presione Capturar huella y coloque el dedo 3 veces en el lector ZK9500.'}</p>
                         </aside>
                     </div>
                     <div class="botones-form">
@@ -142,11 +140,12 @@
         <script src="#{request.contextPath}/js/huella-zk.js?v=1"></script>
         <script src="#{request.contextPath}/js/huella-socio.js?v=1"></script>
         <script>
+            //<![CDATA[
             // Fecha de cumpleaños: no se puede elegir una fecha posterior a hoy
             (function () {
                 var f = document.getElementById("fechaCumpleanos");
                 if (!f) return;
-                var d = new Date(), dos = function (n) { return (n &lt; 10 ? "0" : "") + n; };
+                var d = new Date(), dos = function (n) { return (n < 10 ? "0" : "") + n; };
                 f.max = d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate());
             }());
 
@@ -165,7 +164,7 @@
                 cargar.addEventListener("click", function () { archivo.click(); });
 
                 archivo.addEventListener("change", function () {
-                    var f = archivo.files &amp;&amp; archivo.files[0];
+                    var f = archivo.files && archivo.files[0];
                     if (!f) return;
                     if (!/^image\/(jpeg|png|gif|bmp)$/.test(f.type)) {
                         alert("Seleccione una imagen JPG, PNG, GIF o BMP.");
@@ -199,12 +198,13 @@
 
             // Enter en el número de documento = Buscar (Reniec / Sunat), como txtRucDni_KeyPress
             document.addEventListener("keydown", function (e) {
-                if (e.key === "Enter" &amp;&amp; e.target &amp;&amp; e.target.id === "numeroDocumento") {
+                if (e.key === "Enter" && e.target && e.target.id === "numeroDocumento") {
                     e.preventDefault();
                     var b = document.getElementById("btnBuscarDocumento");
                     if (b) b.click();
                 }
             });
+            //]]>
         </script>
     </ui:define>
 </ui:composition>
