@@ -1,0 +1,17 @@
+yaml
+name: Backup automatico
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  copiar-a-Respaldo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Actualizar rama de respaldo
+        run: |
+          git push origin HEAD:Respaldo --force
