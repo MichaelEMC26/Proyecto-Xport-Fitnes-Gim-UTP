@@ -493,3 +493,57 @@
     .informe-gym .content-card, .informe-gym .kpi-card { break-inside: avoid; }
     .informe-gym .tabla-scroll { overflow: visible; }
 }
+
+/* =========================================================
+   Informe por rango: grilla "Consulta de turnos por días" y totales por forma de pago.
+   El informe pasa a A4 horizontal para que entren las 15 columnas de la grilla.
+   ========================================================= */
+.informe-gym .action-bar,
+.informe-gym .mensajes-informe { max-width: 297mm; }
+.informe-gym .report-container { width: 297mm; min-height: 210mm; }
+.informe-gym .filtro-informe .input-filtro {
+    height: 34px; width: 170px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; color: var(--text-main);
+}
+.informe-gym .tabla-turnos { font-size: 10.5px; }
+.informe-gym .tabla-turnos th,
+.informe-gym .tabla-turnos td { padding: 6px 6px; white-space: nowrap; }
+.informe-gym .tabla-turnos td:nth-child(5) { white-space: normal; min-width: 110px; }
+.informe-gym .tabla-turnos .col-venta { font-weight: 700; color: var(--navy-dark); }
+.informe-gym .text-warning { color: var(--badge-warn-txt); }
+
+.informe-gym .totales-pago {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+}
+.informe-gym .total-pago {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-left: 4px solid var(--blue-primary);
+}
+.informe-gym .total-pago > i {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; border-radius: 9px; font-size: 17px;
+    background: #eaf0ff; color: var(--blue-primary);
+}
+.informe-gym .total-pago > div { display: flex; flex-direction: column; gap: 2px; }
+.informe-gym .total-efectivo { border-left-color: #16a34a; }
+.informe-gym .total-efectivo > i { background: #dcfce7; color: #15803d; }
+.informe-gym .total-virtual { border-left-color: #7c3aed; }
+.informe-gym .total-virtual > i { background: #ede9fe; color: #6d28d9; }
+.informe-gym .total-deposito { border-left-color: var(--navy-banner); }
+.informe-gym .total-deposito > i { background: #e2e8f0; color: var(--navy-dark); }
+.informe-gym .total-tarjeta { border-left-color: #ea580c; }
+.informe-gym .total-tarjeta > i { background: #ffedd5; color: #c2410c; }
+.informe-gym .totales-resumen { margin: -4px 2px 0; color: var(--text-muted); font-size: 11.5px; }
+.informe-gym .totales-resumen strong { color: var(--navy-dark); }
+
+@media (max-width: 900px) {
+    .informe-gym .totales-pago { grid-template-columns: repeat(2, 1fr); }
+}
+@media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    .informe-gym .report-container { width: 100%; min-height: auto; }
+    .informe-gym .totales-pago { break-inside: avoid; }
+}

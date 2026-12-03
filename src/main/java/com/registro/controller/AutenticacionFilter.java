@@ -1,5 +1,7 @@
 package com.registro.controller;
 
+import com.registro.dto.AlmacenDTO;
+import com.registro.facade.AlmacenFACADE;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -22,7 +24,9 @@ public class AutenticacionFilter implements Filter {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
         String path = req.getServletPath();
-        if ("/login.xhtml".equals(path) || "/index.xhtml".equals(path)) {
+        // CLIENTE.xhtml: Portal del Cliente. El socio entra con su correo y su código (PortalClienteBean),
+        // no con el usuario del personal; por eso no se exige "usuarioAutenticado".
+        if ("/login.xhtml".equals(path) || "/index.xhtml".equals(path) || "/CLIENTE.xhtml".equals(path)) {
             chain.doFilter(request, response);
             return;
         }
@@ -33,4 +37,5 @@ public class AutenticacionFilter implements Filter {
         }
         chain.doFilter(request, response);
     }
+
 }

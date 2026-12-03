@@ -455,7 +455,10 @@ public class CatalogoDAO {
                 p.setImagen(rs.getString("Imagen"));
                 p.setCodigoBarra(rs.getString("CodigoBarra"));
                 p.setTipoProd(recortar(rs.getString("TipoProd")));
-                // Columnas nuevas: se leen si el SP ya las devuelve (si no, ver completarStockMinimo)
+                // UsuarioMod es opcional: si el SP del listado no lo devuelve, getInt lanzaba error y la lista quedaba vacía
+                String usuarioMod = columnaOpcional(rs, "UsuarioMod");
+                p.setUsuarioMod(usuarioMod == null || usuarioMod.isBlank() ? 0 : Integer.parseInt(usuarioMod.trim()));
+
                 String minimo = columnaOpcional(rs, "StockMinimo");
                 p.setStockMinimo(minimo == null ? -1 : Double.parseDouble(minimo.trim()));
                 p.setTipoBien_ID(recortar(columnaOpcional(rs, "TipoBien_ID")));
@@ -531,16 +534,64 @@ public class CatalogoDAO {
         }
     }
 
-    /** sp_Insert_Productos. Devuelve true si el procedimiento terminó sin error. */
+    /**
+     * sp_Insert_Productos: 20 parámetros (los 19 del producto + el usuario) y RETURN 0 (bien) / -1 (error).
+     * "? =" recibe el RETURN en la posición 1; los parámetros del SP van de la 2 a la 21.
+     *
+     * Varios terminales a la vez: el código definitivo se toma AL GRABAR, dentro de una transacción que
+     * bloquea la lectura del máximo (UPDLOCK, HOLDLOCK). Si otro terminal graba en el mismo momento, espera
+     * a que este termine y obtiene el siguiente número. El código que mostró el formulario es provisional:
+     * al volver, p.getProducto_ID() tiene el código con el que realmente se grabó.
+     */
     public boolean Insert_ProductosD(CatalogoDTO p)
     {
-        String sql = "{call sp_Insert_Productos(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
+        String siguiente = "SELECT RIGHT('000000' + CAST(ISNULL(MAX(CAST(RIGHT(Producto_ID, 6) AS INT)), 0) + 1 AS VARCHAR(6)), 6)"
+                         + " FROM Productos WITH (UPDLOCK, HOLDLOCK)";
+        String sql = "{? = call sp_Insert_Productos(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
+        try (Connection cn = ConexionBD.obtenerConexion())
+        {
+            cn.setAutoCommit(false);
+            try (PreparedStatement ps = cn.prepareStatement(siguiente);
+                 ResultSet rs = ps.executeQuery();
+                 CallableStatement cs = cn.prepareCall(sql))
+            {
+                if (rs.next()) p.setProducto_ID(rs.getString(1));   // código libre, bloqueado hasta el commit
+
+                cs.registerOutParameter(1, Types.INTEGER);
+                asignarParametros(cs, p);
+                cs.execute();
+                boolean ok = cs.getInt(1) == 0;
+                if (ok) cn.commit(); else cn.rollback();
+                return ok;
+            }
+            catch (SQLException ex)
+            {
+                cn.rollback();
+                throw ex;
+            }
+            finally
+            {
+                cn.setAutoCommit(true);   // la conexión vuelve al pool como estaba
+            }
+        }
+        catch (SQLException ex)
+        {
+            ex.printStackTrace();
+            return false;
+        }
+    }
+
+    /** sp_Update_Productos: mismos 20 parámetros, en el mismo orden, y RETURN 0 / -1. */
+    public boolean Update_Productos(CatalogoDTO p, boolean incluyeStock)
+    {
+        String sql = "{? = call sp_Update_Productos(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
         try (Connection cn = ConexionBD.obtenerConexion();
              CallableStatement cs = cn.prepareCall(sql))
         {
-            asignarComunes(cs, p, true);
+            cs.registerOutParameter(1, Types.INTEGER);
+            asignarParametros(cs, p);
             cs.execute();
-            return true;
+            return cs.getInt(1) == 0;
         }
         catch (SQLException ex)
         {
@@ -550,53 +601,31 @@ public class CatalogoDAO {
     }
 
     /**
-     * Actualiza el producto.si el stock se puede editar (sin ventas) usa
-     * sp_Update_Productos; si ya tiene ventas usa sp_Update_Productos2, que no recibe StockFinal.
+     * Parámetros en el ORDEN del procedimiento (por posición, no por nombre: así no importa si el
+     * último se llama @UsuarioMod o @CodResp).
      */
-    public boolean Update_Productos(CatalogoDTO p, boolean incluyeStock)
+    private void asignarParametros(CallableStatement cs, CatalogoDTO p) throws SQLException
     {
-        String sql = incluyeStock
-                ? "{call sp_Update_Productos(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}"
-                : "{call sp_Update_Productos2(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
-        try (Connection cn = ConexionBD.obtenerConexion();
-             CallableStatement cs = cn.prepareCall(sql))
-        {
-            asignarComunes(cs, p, incluyeStock);
-            cs.execute();
-            return true;
-        }
-        catch (SQLException ex)
-        {
-            ex.printStackTrace();
-            return false;
-        }
-    }
-
-    /** Parámetros que envía Alm_Mante_ProductosD (Insert / Update / Update2), más @TipoBien_ID y @StockMinimo. */
-    private void asignarComunes(CallableStatement cs, CatalogoDTO p, boolean incluyeStock) throws SQLException
-    {
-        cs.setString("Producto_ID", p.getProducto_ID());
-        cs.setString("NombreProducto", p.getNombreProducto());
-        cs.setString("EstadoProducto", p.getEstadoProducto());
-        cs.setInt("Categoria_ID", p.getCategoria_ID());
-        cs.setString("MarcaProducto_ID", String.valueOf(p.getMarcaProducto_ID()));
-        cs.setString("Descripcion", p.getDescripcion());
-        cs.setString("UnidadMedida", p.getUnidadMedida());
-        if (incluyeStock)
-        {
-            cs.setDouble("StockFinal", p.getStockFinal());
-        }
-        cs.setBigDecimal("PrecioCosto", dinero(p.getPrecioCosto()));
-        cs.setBigDecimal("PrecioVenta", dinero(p.getPrecioVenta()));
-        cs.setBigDecimal("PrecioLimite", dinero(p.getPrecioLimite()));
-        cs.setBigDecimal("MargenUtil", dinero(p.getMargenUtil()));
-        cs.setDouble("Peso", p.getPeso());
-        cs.setString("Imagen", p.getImagen() == null ? "" : p.getImagen());
-        cs.setString("CodigoBarra", p.getCodigoBarra() == null ? "" : p.getCodigoBarra());
-        cs.setString("CodEmp", p.getCodEmp());
-        cs.setString("TipoProd", p.getTipoProd());
-        cs.setString("TipoBien_ID", p.getTipoBien_ID());
-        cs.setDouble("StockMinimo", p.getStockMinimo());
+        cs.setString(2, p.getProducto_ID());                          // @Producto_ID
+        cs.setString(3, p.getNombreProducto());                       // @NombreProducto
+        cs.setString(4, p.getEstadoProducto());                       // @EstadoProducto
+        cs.setInt(5, p.getCategoria_ID());                            // @Categoria_ID
+        cs.setString(6, String.valueOf(p.getMarcaProducto_ID()));     // @MarcaProducto_ID
+        cs.setString(7, p.getDescripcion());                          // @Descripcion
+        cs.setString(8, p.getUnidadMedida());                         // @UnidadMedida
+        cs.setDouble(9, p.getStockFinal());                           // @StockFinal
+        cs.setBigDecimal(10, dinero(p.getPrecioCosto()));             // @PrecioCosto
+        cs.setBigDecimal(11, dinero(p.getPrecioVenta()));             // @PrecioVenta
+        cs.setBigDecimal(12, dinero(p.getPrecioLimite()));            // @PrecioLimite
+        cs.setBigDecimal(13, dinero(p.getMargenUtil()));              // @MargenUtil
+        cs.setDouble(14, p.getPeso());                                // @Peso
+        cs.setString(15, p.getImagen() == null ? "" : p.getImagen()); // @Imagen
+        cs.setString(16, p.getCodigoBarra() == null ? "" : p.getCodigoBarra()); // @CodigoBarra
+        cs.setString(17, p.getCodEmp());                              // @CodEmp
+        cs.setString(18, p.getTipoProd());                            // @TipoProd
+        cs.setString(19, p.getTipoBien_ID());                         // @TipoBien_ID
+        cs.setDouble(20, Math.max(0, p.getStockMinimo()));            // @StockMinimo
+        cs.setInt(21, p.getUsuarioMod());                             // @UsuarioMod / @CodResp
     }
 
     private static java.math.BigDecimal dinero(double valor)
@@ -642,5 +671,31 @@ public class CatalogoDAO {
             ex.printStackTrace();
             return false;
         }
+    }
+    
+    /**
+     * sp_UpdateProductosCategoriaMarca @CodEmp, @CodProd, @Categoria_ID, @Marca_ID.
+     * El SP devuelve RETURN 0 (bien) o -1 (error): se lee con {? = call ...}.
+     */
+    public boolean UpdateProductosCategoriaMarca(CatalogoDTO producto)
+    {
+        String sql = "{? = call sp_UpdateProductosCategoriaMarca(?,?,?,?)}";
+        try (Connection cnn = ConexionBD.obtenerConexion();
+             CallableStatement cs = cnn.prepareCall(sql))
+        {
+            cs.registerOutParameter(1, java.sql.Types.INTEGER);
+            cs.setString(2, producto.getCodEmp());
+            cs.setString(3, producto.getProducto_ID());
+            cs.setInt(4, producto.getCategoria_ID());
+            cs.setInt(5, producto.getMarcaProducto_ID());
+            cs.execute();
+            return cs.getInt(1) == 0;
+        }
+        catch(SQLException ex)
+        {
+            ex.printStackTrace();
+            return false;
+        }
+
     }
 }

@@ -137,7 +137,7 @@ public class CajaBean implements Serializable {
     }
 
     /** Acepta solo /Pagina.xhtml (con su query) de CajaAbiertaFilter.PAGINAS_CON_CAJA. */
-    private static String destinoValido(String valor) {
+    static String destinoValido(String valor) {
         if (valor == null) return null;
         String v = valor.trim();
         int q = v.indexOf('?');
@@ -145,7 +145,7 @@ public class CajaBean implements Serializable {
         return CajaAbiertaFilter.PAGINAS_CON_CAJA.contains(pagina) ? v : null;
     }
 
-    private static String nombreProceso(String destino) {
+    static String nombreProceso(String destino) {
         if (destino.startsWith("/RegistrarAsistencia")) return "Registrar Asistencia";
         if (destino.startsWith("/Ventas")) return "Ventas";
         if (destino.startsWith("/Registro-plan-membresia")) return "Registro de Plan de Membresía";

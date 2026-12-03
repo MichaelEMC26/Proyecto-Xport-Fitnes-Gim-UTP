@@ -159,8 +159,9 @@ public class MembresiaBean implements Serializable {
             return null;
         }
         if (p.getDuracionDias() < 0 || p.getDuracionSemanas() < 0
-                || p.getDuracionMeses() < 0 || p.getDuracionAnios() < 0 || p.getDiasLimite() < 0) {
-            mensaje(FacesMessage.SEVERITY_ERROR, "La duración y el límite de días no pueden ser negativos.");
+                || p.getDuracionMeses() < 0 || p.getDuracionAnios() < 0 || p.getDiasLimite() < 0
+                || p.getToleranciaPago() < 0) {
+            mensaje(FacesMessage.SEVERITY_ERROR, "La duración, el límite de días y la tolerancia de pago no pueden ser negativos.");
             return null;
         }
         if (totalDias(p) <= 0) {

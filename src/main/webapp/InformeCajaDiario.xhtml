@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Informe de Caja e Ingresos Diario (Administración > Reportes e Informes).
+    Informe de Caja e Ingresos (Administración > Reportes e Informes), por rango de fechas.
+    Arriba la grilla "Consulta de turnos por días" (como frm_ConsultaTurnosXDias de SisdataGimnasio)
+    y debajo Total Efectivo, Total Pago Virtual, Total Depósito y Total Tarjeta.
     Diseño: "Plantilla Informe/informe-gym.html" (estilos en css/informe-caja.css).
     Controlador: InformeCajaBean (informeCajaBean) -> InformeCajaFACADE -> InformeCajaDAO.
 -->
@@ -11,27 +13,34 @@
     <ui:param name="menuOpcion" value="informeCaja" />
     <ui:param name="menuSubmenu" value="" />
     <ui:param name="b" value="#{informeCajaBean}" />
-    <ui:define name="title">Informe de Caja e Ingresos Diario | Xport Fitness Gym</ui:define>
+    <ui:define name="title">Informe de Caja e Ingresos | Xport Fitness Gym</ui:define>
     <ui:define name="styles">
-        <link rel="stylesheet" href="#{request.contextPath}/css/informe-caja.css?v=1" />
+        <link rel="stylesheet" href="#{request.contextPath}/css/informe-caja.css?v=2" />
     </ui:define>
     <ui:define name="content">
         <main class="informe-gym">
 
             <!-- Barra de acciones (no se imprime) -->
             <h:form id="formInforme" prependId="false" styleClass="action-bar no-print">
-                <span class="preview-label"><i class="fa-solid fa-eye"></i> Informe de Caja e Ingresos Diario</span>
+                <span class="preview-label"><i class="fa-solid fa-eye"></i> Informe de Caja e Ingresos</span>
                 <div class="filtro-informe">
-                    <label for="fechaInforme">Fecha:</label>
-                    <h:inputText id="fechaInforme" value="#{b.fecha}" a:type="date" a:max="#{b.hoy}" a:required="required">
+                    <label for="desdeInforme">Desde:</label>
+                    <h:inputText id="desdeInforme" value="#{b.desde}" a:type="date" a:max="#{b.hoy}" a:required="required">
                         <f:convertDateTime type="localDate" pattern="yyyy-MM-dd" />
                     </h:inputText>
+                    <label for="hastaInforme">Hasta:</label>
+                    <h:inputText id="hastaInforme" value="#{b.hasta}" a:type="date" a:max="#{b.hoy}" a:required="required">
+                        <f:convertDateTime type="localDate" pattern="yyyy-MM-dd" />
+                    </h:inputText>
+                    <label for="filtroInforme">Buscar:</label>
+                    <h:inputText id="filtroInforme" value="#{b.filtro}" styleClass="input-filtro"
+                                 a:placeholder="Responsable o turno" a:autocomplete="off" />
                     <div class="acciones-informe">
-                        <h:commandLink action="#{b.consultar}" styleClass="btn-print btn-consultar">
-                            <i class="fa-solid fa-magnifying-glass"></i> Consultar
+                        <h:commandLink id="btnBuscarInforme" action="#{b.consultar}" styleClass="btn-print btn-consultar">
+                            <i class="fa-solid fa-magnifying-glass"></i> Buscar [F5]
                         </h:commandLink>
-                        <button type="button" class="btn-print" onclick="window.print()">
-                            <i class="fa-solid fa-print"></i> Imprimir / Guardar PDF
+                        <button type="button" id="btnImprimirInforme" class="btn-print" onclick="window.print()">
+                            <i class="fa-solid fa-print"></i> Imprimir / PDF [F4]
                         </button>
                     </div>
                 </div>
@@ -51,8 +60,7 @@
                     </div>
                     <div class="doc-meta">
                         <span class="doc-badge">INFORME OFICIAL</span>
-                        <p><strong>Código:</strong> #{b.codigoInforme}</p>
-                        <p><strong>Fecha:</strong> #{b.fechaLarga}</p>
+                        <p><strong>Período:</strong> #{b.fechaLarga}</p>
                         <p><strong>Generado por:</strong> #{empty b.generadoPor ? sessionScope.usuario : b.generadoPor}</p>
                         <p><strong>Emitido:</strong> #{b.generadoTexto}</p>
                     </div>
@@ -61,10 +69,128 @@
                 <div class="report-banner">
                     <div class="banner-title">
                         <i class="fa-solid fa-chart-line"></i>
-                        <h2>INFORME DE CAJA E INGRESOS DIARIO</h2>
+                        <h2>INFORME DE CAJA E INGRESOS</h2>
                     </div>
-                    <div class="banner-period"><span>Fecha: #{b.fechaCorta}</span></div>
+                    <div class="banner-period"><span>#{b.fechaCorta}</span></div>
                 </div>
+
+                <!-- CONSULTA DE TURNOS POR DÍAS (como frm_ConsultaTurnosXDias): todos los turnos del rango.
+                     Los montos por forma de pago salen de las ventas de cada turno (InformeCajaFACADE.TurnosF). -->
+                <section class="content-card">
+                    <div class="card-header flex-between">
+                        <h3>CONSULTA DE TURNOS POR DÍAS</h3>
+                        <span class="record-count">Registros: <strong>#{b.turnos.size()}</strong></span>
+                    </div>
+                    <div class="card-body tabla-scroll">
+                        <p class="table-subtitle">
+                            #{b.fechaCorta}#{empty b.filtro ? '' : ' · Búsqueda: '.concat(b.filtro)}. Turnos de caja abiertos y cerrados; los comprobantes anulados no se suman.
+                        </p>
+                        <table class="gym-table tabla-turnos">
+                            <thead>
+                                <tr>
+                                    <th>N°</th>
+                                    <th>Fecha</th>
+                                    <th>Turno</th>
+                                    <th class="text-center">Horario</th>
+                                    <th>Responsable</th>
+                                    <th class="text-right">M. Inicial</th>
+                                    <th class="text-right">Venta</th>
+                                    <th class="text-right">Efectivo</th>
+                                    <th class="text-right">P. Virtual</th>
+                                    <th class="text-right">Depósito</th>
+                                    <th class="text-right">Tarjeta</th>
+                                    <th class="text-right">Crédito</th>
+                                    <th class="text-right">Gastos</th>
+                                    <th class="text-right">Efec. Actual</th>
+                                    <th class="text-center">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <ui:fragment rendered="#{empty b.turnos}">
+                                    <tr class="fila-vacia"><td colspan="15">Sin registros #{b.fechaCorta}.</td></tr>
+                                </ui:fragment>
+                                <ui:repeat value="#{b.turnos}" var="t">
+                                    <tr>
+                                        <td class="code-col">#{t.idAperturaCierre}</td>
+                                        <td>#{b.fechaTurno(t)}</td>
+                                        <td>#{b.nombreTurno(t.turno)}</td>
+                                        <td class="text-center">#{t.horaIni} - #{t.abierta ? '--' : t.horaCierre}</td>
+                                        <td>#{t.responsable}</td>
+                                        <td class="text-right"><h:outputText value="#{t.montoInicial}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right col-venta"><h:outputText value="#{t.ventaDia}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{t.efectivo}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{t.virtual}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{t.deposito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{t.tarjeta}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right #{t.credito gt 0 ? 'text-warning' : ''}"><h:outputText value="#{t.credito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{t.gastos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right">
+                                            <ui:fragment rendered="#{t.abierta}">--</ui:fragment>
+                                            <ui:fragment rendered="#{not t.abierta}"><h:outputText value="#{t.efectivoActual}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></ui:fragment>
+                                        </td>
+                                        <td class="text-center"><span class="badge-status #{t.abierta ? 'badge-info' : 'badge-active'}">#{t.abierta ? 'ABIERTA' : 'CERRADA'}</span></td>
+                                    </tr>
+                                </ui:repeat>
+                            </tbody>
+                            <ui:fragment rendered="#{not empty b.turnos}">
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5" class="text-right"><strong>TOTALES:</strong></td>
+                                        <td class="text-right"><h:outputText value="#{b.totalMontoInicial}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><strong><h:outputText value="#{b.totalVentaTurnos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></strong></td>
+                                        <td class="text-right"><h:outputText value="#{b.totalEfectivo}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{b.totalVirtual}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{b.totalDeposito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{b.totalTarjeta}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{b.totalCredito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td class="text-right"><h:outputText value="#{b.gastos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
+                                        <td colspan="2"></td>
+                                    </tr>
+                                </tfoot>
+                            </ui:fragment>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- TOTALES POR FORMA DE PAGO (suma de la grilla de turnos) -->
+                <section class="totales-pago">
+                    <div class="kpi-card total-pago total-efectivo">
+                        <i class="fa-solid fa-money-bill-wave"></i>
+                        <div>
+                            <span class="kpi-label">Total Efectivo</span>
+                            <span class="kpi-value">S/ <h:outputText value="#{b.totalEfectivo}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                        </div>
+                    </div>
+                    <div class="kpi-card total-pago total-virtual">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                        <div>
+                            <span class="kpi-label">Total Pago Virtual</span>
+                            <span class="kpi-value">S/ <h:outputText value="#{b.totalVirtual}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                        </div>
+                    </div>
+                    <div class="kpi-card total-pago total-deposito">
+                        <i class="fa-solid fa-building-columns"></i>
+                        <div>
+                            <span class="kpi-label">Total Depósito</span>
+                            <span class="kpi-value">S/ <h:outputText value="#{b.totalDeposito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                        </div>
+                    </div>
+                    <div class="kpi-card total-pago total-tarjeta">
+                        <i class="fa-solid fa-credit-card"></i>
+                        <div>
+                            <span class="kpi-label">Total Tarjeta</span>
+                            <span class="kpi-value">S/ <h:outputText value="#{b.totalTarjeta}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
+                        </div>
+                    </div>
+                </section>
+                <p class="totales-resumen">
+                    <strong>#{b.turnos.size()}</strong> #{b.turnos.size() eq 1 ? 'turno' : 'turnos'}
+                    · Cobrado (efectivo + virtual + depósito + tarjeta): <strong>S/ <h:outputText value="#{b.totalCobradoTurnos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></strong>
+                    · Crédito: S/ <h:outputText value="#{b.totalCredito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText>
+                    <ui:fragment rendered="#{b.totalOtros gt 0}">· Otros (nota de crédito / otras formas): S/ <h:outputText value="#{b.totalOtros}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></ui:fragment>
+                    · Venta total: <strong>S/ <h:outputText value="#{b.totalVentaTurnos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></strong>
+                </p>
+
 
                 <!-- Resumen financiero -->
                 <section class="financial-summary">
@@ -72,7 +198,7 @@
                         <div class="kpi-card kpi-featured">
                             <div class="kpi-icon-box"><i class="fa-solid fa-sack-dollar"></i></div>
                             <div class="kpi-details">
-                                <span class="kpi-label">Total Ingresos del Día</span>
+                                <span class="kpi-label">Total Ingresos del Período</span>
                                 <div class="kpi-value-row">
                                     <span class="kpi-value-lg">S/ <h:outputText value="#{b.totalIngresos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></span>
                                     <span class="badge-status #{b.estadoCaja eq 'CERRADA' ? 'badge-active' : (b.estadoCaja eq 'ABIERTA' ? 'badge-info' : 'badge-warning')}">CAJA #{b.estadoCaja}</span>
@@ -147,7 +273,7 @@
                 <!-- Desglose de movimientos -->
                 <section class="content-card">
                     <div class="card-header flex-between">
-                        <h3>DESGLOSE DE MOVIMIENTOS DEL DÍA</h3>
+                        <h3>DESGLOSE DE MOVIMIENTOS DEL PERÍODO</h3>
                         <span class="record-count">Registros: <strong>#{b.movimientos.size()}</strong></span>
                     </div>
                     <div class="card-body tabla-scroll">
@@ -164,7 +290,7 @@
                             </thead>
                             <tbody>
                                 <ui:fragment rendered="#{empty b.movimientos}">
-                                    <tr class="fila-vacia"><td colspan="5">No hay movimientos registrados en esta fecha.</td></tr>
+                                    <tr class="fila-vacia"><td colspan="5">No hay movimientos registrados en el período.</td></tr>
                                 </ui:fragment>
                                 <ui:repeat value="#{b.movimientos}" var="m">
                                     <tr>
@@ -178,7 +304,7 @@
                             </tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="3" class="text-right"><strong>TOTAL INGRESOS RECAUDADOS DEL DÍA:</strong></td>
+                                    <td colspan="3" class="text-right"><strong>TOTAL INGRESOS RECAUDADOS DEL PERÍODO:</strong></td>
                                     <td class="text-right total-amount"><strong>S/ <h:outputText value="#{b.totalIngresos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></strong></td>
                                     <td></td>
                                 </tr>
@@ -187,60 +313,7 @@
                     </div>
                 </section>
 
-                <!-- Caja por turnos -->
-                <section class="content-card">
-                    <div class="card-header flex-between">
-                        <h3>MOVIMIENTO DE CAJA POR TURNO</h3>
-                        <span class="record-count">Turnos: <strong>#{b.turnos.size()}</strong></span>
-                    </div>
-                    <div class="card-body tabla-scroll">
-                        <table class="gym-table">
-                            <thead>
-                                <tr>
-                                    <th>Turno</th>
-                                    <th>Responsable</th>
-                                    <th class="text-center">Apertura</th>
-                                    <th class="text-center">Cierre</th>
-                                    <th class="text-right">Caja Inicial</th>
-                                    <th class="text-right">Gastos</th>
-                                    <th class="text-right">Efectivo al Cierre</th>
-                                    <th class="text-center">Estado</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <ui:fragment rendered="#{empty b.turnos}">
-                                    <tr class="fila-vacia"><td colspan="8">No hubo apertura de caja en esta fecha.</td></tr>
-                                </ui:fragment>
-                                <ui:repeat value="#{b.turnos}" var="t">
-                                    <tr>
-                                        <td class="code-col">#{b.nombreTurno(t.turno)}</td>
-                                        <td>#{t.responsable}</td>
-                                        <td class="text-center">#{t.horaIni}</td>
-                                        <td class="text-center">#{t.abierta ? '--' : t.horaCierre}</td>
-                                        <td class="text-right"><h:outputText value="#{t.montoInicial}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
-                                        <td class="text-right"><h:outputText value="#{t.gastos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td>
-                                        <td class="text-right">
-                                            <ui:fragment rendered="#{t.abierta}">--</ui:fragment>
-                                            <ui:fragment rendered="#{not t.abierta}"><h:outputText value="#{t.efectivoCierre}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></ui:fragment>
-                                        </td>
-                                        <td class="text-center"><span class="badge-status #{t.abierta ? 'badge-info' : 'badge-active'}">#{t.abierta ? 'ABIERTA' : 'CERRADA'}</span></td>
-                                    </tr>
-                                </ui:repeat>
-                            </tbody>
-                            <ui:fragment rendered="#{not empty b.turnos}">
-                                <tfoot>
-                                    <tr>
-                                        <td colspan="5" class="text-right"><strong>TOTAL GASTOS DEL DÍA:</strong></td>
-                                        <td class="text-right total-amount"><strong><h:outputText value="#{b.gastos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></strong></td>
-                                        <td colspan="2"></td>
-                                    </tr>
-                                </tfoot>
-                            </ui:fragment>
-                        </table>
-                    </div>
-                </section>
-
-                <!-- Comprobantes del día -->
+                <!-- Comprobantes del período -->
                 <section class="content-card">
                     <div class="card-header flex-between">
                         <h3>COMPROBANTES EMITIDOS</h3>
@@ -250,7 +323,7 @@
                         <table class="gym-table">
                             <thead>
                                 <tr>
-                                    <th>Hora</th>
+                                    <th>Fecha / Hora</th>
                                     <th>Comprobante</th>
                                     <th>Cliente</th>
                                     <th>Condición</th>
@@ -261,11 +334,11 @@
                             </thead>
                             <tbody>
                                 <ui:fragment rendered="#{empty b.comprobantes}">
-                                    <tr class="fila-vacia"><td colspan="7">No se emitieron comprobantes en esta fecha.</td></tr>
+                                    <tr class="fila-vacia"><td colspan="7">No se emitieron comprobantes en el período.</td></tr>
                                 </ui:fragment>
                                 <ui:repeat value="#{b.comprobantes}" var="c">
                                     <tr>
-                                        <td class="code-col"><h:outputText value="#{c.fechaHora}"><f:convertDateTime type="localDateTime" pattern="hh:mm a" locale="en_US" /></h:outputText></td>
+                                        <td class="code-col"><h:outputText value="#{c.fechaHora}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy hh:mm a" locale="en_US" /></h:outputText></td>
                                         <td>#{c.tipoDocumento}<br /><small>#{c.comprobanteTexto}</small></td>
                                         <td>#{c.cliente}</td>
                                         <td>#{c.condPago}</td>
@@ -294,10 +367,24 @@
                 <footer class="report-footer">
                     <div class="footer-bottom">
                         <span>Xport Fitness Gym - Documento generado automáticamente por el sistema.</span>
-                        <span>#{b.codigoInforme}</span>
                     </div>
                 </footer>
             </div>
         </main>
+    </ui:define>
+    <ui:define name="scripts">
+<script type="text/javascript">
+//<![CDATA[
+// F5 Buscar, F4 Imprimir y Enter en "Buscar" (como frm_ConsultaTurnosXDias)
+document.addEventListener("keydown", function (e) {
+    if (e.key === "F5") { e.preventDefault(); document.getElementById("btnBuscarInforme").click(); }
+    else if (e.key === "F4") { e.preventDefault(); window.print(); }
+    else if (e.key === "Enter" && e.target && e.target.id === "filtroInforme") {
+        e.preventDefault();
+        document.getElementById("btnBuscarInforme").click();
+    }
+});
+//]]>
+</script>
     </ui:define>
 </ui:composition>

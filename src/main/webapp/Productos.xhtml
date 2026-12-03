@@ -139,6 +139,8 @@
         .btn-toolbar.btn-buscar:hover { background: #174CC5; }
         .btn-toolbar.btn-listar { background: #FFFFFF; border: 1px solid #2864F0; color: #2864F0; }
         .btn-toolbar.btn-listar:hover { background: #EAF0FF; }
+        .btn-toolbar.btn-reporte { background: #102653; border: 1px solid #102653; color: #FFFFFF; }
+        .btn-toolbar.btn-reporte:hover { background: #1B3A7A; }
 
         /* Mensajes */
         .mensajes-productos {
@@ -250,6 +252,155 @@
         .productos-main .tabla-productos td.stock-bajo { background: #FFF3BF; color: #8A6100; }
         .productos-main .tabla-productos td.stock-agotado { background: #FFE3E3; color: #C92A2A; }
         .productos-main .barra-agotado { background: #E5484D; }
+
+        /* ---------- Actualizar Categorías y Marcas (edición en la grilla) ---------- */
+        .barra-catmarca {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin: 4px 0 12px;
+        }
+        .barra-catmarca.en-edicion {
+            padding: 10px 12px;
+            border: 1px solid #F5D48A;
+            border-radius: 10px;
+            background: #FFF9EB;
+        }
+        .barra-catmarca .catmarca-ayuda { font-size: 12.5px; color: #8A6100; flex: 1 1 260px; }
+        .barra-catmarca .catmarca-contador {
+            font-size: 12.5px; font-weight: 700; color: #10234D;
+            padding: 5px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #D8DFEA;
+        }
+        .btn-toolbar.btn-catmarca { background: #FFFFFF; border: 1px solid #10234D; color: #10234D; }
+        .btn-toolbar.btn-catmarca:hover { background: #EEF2F9; }
+        .btn-toolbar.btn-guardar-catmarca { background: #067647; border: 1px solid #067647; color: #FFFFFF; }
+        .btn-toolbar.btn-guardar-catmarca:hover { background: #05603A; }
+        .btn-toolbar.btn-cancelar-catmarca { background: #FFFFFF; border: 1px solid #B42318; color: #B42318; }
+        .btn-toolbar.btn-cancelar-catmarca:hover { background: #FFF1F1; }
+        .productos-main .tabla-productos select.combo-catmarca {
+            width: 100%;
+            min-width: 140px;
+            height: 32px;
+            padding: 0 6px;
+            border: 1px solid #CFD9EA;
+            border-radius: 7px;
+            background: #FFFFFF;
+            color: #0D214F;
+            font-size: 12.5px;
+        }
+        .productos-main .tabla-productos select.combo-catmarca.combo-cambiado {
+            border-color: #2864F0;
+            background: #EAF0FF;
+            font-weight: 700;
+        }
+        .productos-main .tabla-productos tr.fila-cambiada td { background: #F5F8FF; }
+        /* Celda con el cursor (navegación con Enter / flechas) */
+        .productos-main .tabla-productos select.combo-catmarca:focus {
+            outline: 2px solid #2864F0;
+            outline-offset: 1px;
+            box-shadow: 0 0 0 4px rgba(40, 100, 240, .15);
+        }
+
+        /* ---------- Productos por categoría (barra de composición + ranking) ---------- */
+        .productos-main .catdist { padding: 4px 22px 22px; }
+
+        .productos-main .catdist-kpis {
+            display: flex;
+            gap: 28px;
+            margin-bottom: 14px;
+        }
+        .productos-main .catdist-kpis div { display: flex; align-items: baseline; gap: 6px; }
+        .productos-main .catdist-kpis strong {
+            color: #10234D;
+            font-size: 22px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+        .productos-main .catdist-kpis span { color: #75829A; font-size: 12px; }
+
+        /* Barra al 100%: un tramo por categoría */
+        .productos-main .catdist-barra {
+            display: flex;
+            height: 12px;
+            overflow: hidden;
+            margin-bottom: 18px;
+            border-radius: 6px;
+            background: #EDF1F7;
+        }
+        .productos-main .catdist-barra span {
+            display: block;
+            height: 100%;
+            border-right: 2px solid #FFFFFF;
+        }
+        .productos-main .catdist-barra span:last-child { border-right: 0; }
+
+        /* Ranking */
+        .productos-main .catdist-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+        .productos-main .catdist-lista li {
+            display: grid;
+            grid-template-columns: minmax(110px, 1.3fr) 2fr 34px 50px;
+            align-items: center;
+            gap: 12px;
+            font-size: 12px;
+        }
+        .productos-main .catdist-nombre {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            overflow: hidden;
+            color: #10234D;
+            font-weight: 600;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+        .productos-main .catdist-nombre i {
+            flex-shrink: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+        }
+        .productos-main .catdist-pista {
+            height: 8px;
+            overflow: hidden;
+            border-radius: 4px;
+            background: #EDF1F7;
+        }
+        .productos-main .catdist-pista span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            transition: width .4s ease;
+        }
+        .productos-main .catdist-cantidad {
+            color: #10234D;
+            font-weight: 700;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .productos-main .catdist-porcentaje {
+            color: #75829A;
+            font-weight: 600;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .productos-main .catdist-vacio {
+            padding: 30px 22px;
+            color: #75829A;
+            text-align: center;
+        }
+        @media (max-width: 760px) {
+            .productos-main .catdist { padding: 4px 16px 18px; }
+            .productos-main .catdist-lista li { grid-template-columns: minmax(90px, 1fr) 1fr 30px 46px; gap: 8px; }
+        }
     </style>
     </ui:define>
     <ui:define name="content">
@@ -319,52 +470,57 @@
         <!-- ANÁLISIS -->
         <section class="analisis-grid productos-analisis">
 
+            <!-- PRODUCTOS POR CATEGORÍA: datos reales (catalogoBean.resumenCategorias), barra de composición
+                 al 100% + ranking con la participación de cada categoría -->
             <article class="contenido-card categorias-card">
                 <div class="card-heading">
                     <div>
                         <h2>Productos por categoría</h2>
-                        <p>Distribución del catálogo</p>
+                        <p>Participación de cada categoría en los productos activos</p>
                     </div>
-                    <i class="fa-solid fa-chart-pie heading-icon"></i>
+                    <i class="fa-solid fa-chart-bar heading-icon"></i>
                 </div>
 
-                <div class="categorias-contenido">
-                    <div class="donut-wrap">
-                        <div class="donut-chart productos-donut">
-                            <div class="donut-hole">
-                                <strong>8</strong>
-                                <span>Productos</span>
-                            </div>
+                <h:panelGroup layout="block" styleClass="catdist" rendered="#{not empty catalogoBean.resumenCategorias}">
+                    <div class="catdist-kpis">
+                        <div>
+                            <strong>#{catalogoBean.resumenTotal}</strong>
+                            <span>#{catalogoBean.resumenTotal eq 1 ? 'producto activo' : 'productos activos'}</span>
+                        </div>
+                        <div>
+                            <strong>#{catalogoBean.totalCategorias}</strong>
+                            <span>#{catalogoBean.totalCategorias eq 1 ? 'categoría' : 'categorías'}</span>
                         </div>
                     </div>
 
-                    <ul class="leyenda-categorias">
-                        <li>
-                            <span class="leyenda-nombre">
-                                <i class="dot dot-personal"></i>Suplementos
-                            </span>
-                            <strong>3 <small>38%</small></strong>
-                        </li>
-                        <li>
-                            <span class="leyenda-nombre">
-                                <i class="dot dot-alquiler"></i>Accesorios
-                            </span>
-                            <strong>2 <small>25%</small></strong>
-                        </li>
-                        <li>
-                            <span class="leyenda-nombre">
-                                <i class="dot dot-servicios"></i>Ropa deportiva
-                            </span>
-                            <strong>2 <small>25%</small></strong>
-                        </li>
-                        <li>
-                            <span class="leyenda-nombre">
-                                <i class="dot dot-equipos"></i>Bebidas
-                            </span>
-                            <strong>1 <small>12%</small></strong>
-                        </li>
-                    </ul>
-                </div>
+                    <!-- Composición del catálogo: cada tramo mide el % real de la categoría -->
+                    <div class="catdist-barra" role="img" aria-label="Composición del catálogo por categoría">
+                        <ui:repeat value="#{catalogoBean.resumenCategorias}" var="c">
+                            <span style="width: #{c.porcentaje}%; background: #{c.color};"
+                                  title="#{c.nombre}: #{c.cantidad} (#{c.porcentajeTexto})"></span>
+                        </ui:repeat>
+                    </div>
+
+                    <!-- Ranking: de la categoría con más productos a la de menos -->
+                    <ol class="catdist-lista">
+                        <ui:repeat value="#{catalogoBean.resumenCategorias}" var="c">
+                            <li>
+                                <span class="catdist-nombre" title="#{c.nombre}">
+                                    <i style="background: #{c.color};"></i>#{c.nombre}
+                                </span>
+                                <span class="catdist-pista">
+                                    <span style="width: #{c.porcentaje}%; background: #{c.color};"></span>
+                                </span>
+                                <span class="catdist-cantidad">#{c.cantidad}</span>
+                                <span class="catdist-porcentaje">#{c.porcentajeTexto}</span>
+                            </li>
+                        </ui:repeat>
+                    </ol>
+                </h:panelGroup>
+
+                <h:panelGroup layout="block" styleClass="catdist-vacio" rendered="#{empty catalogoBean.resumenCategorias}">
+                    No hay productos activos registrados.
+                </h:panelGroup>
             </article>
 
             <article class="contenido-card comparativo-card">
@@ -474,13 +630,53 @@
                         </h:selectOneMenu>
                     </label>
 
-                    <h:commandLink id="btnBuscarProducto" action="#{catalogoBean.buscar}" styleClass="btn-toolbar btn-buscar">
+                    <!-- Mientras se editan categorías y marcas no se busca: así no se pierden los cambios -->
+                    <h:commandLink id="btnBuscarProducto" action="#{catalogoBean.buscar}" styleClass="btn-toolbar btn-buscar"
+                                   rendered="#{not catalogoBean.modoCategoriaMarca}">
                         <i class="fa-solid fa-magnifying-glass"></i>&#160;Buscar (F5)
                     </h:commandLink>
-                    <h:commandLink id="btnListarProductos" action="#{catalogoBean.listar}" styleClass="btn-toolbar btn-listar">
+                    <h:commandLink id="btnListarProductos" action="#{catalogoBean.listar}" styleClass="btn-toolbar btn-listar"
+                                   rendered="#{not catalogoBean.modoCategoriaMarca}">
                         <i class="fa-solid fa-list"></i>&#160;Listar (F7)
                     </h:commandLink>
+                    <!-- Reporte PDF: lista de precios de productos activos con JasperReports (ReporteProductosServlet) -->
+                    <h:outputLink id="btnReporteProductos" value="#{request.contextPath}/reportes/productos-activos.pdf"
+                                  target="_blank" styleClass="btn-toolbar btn-reporte"
+                                  title="Lista de precios en PDF de los productos activos (se abre en otra pestaña)"
+                                  rendered="#{not catalogoBean.modoCategoriaMarca}">
+                        <i class="fa-solid fa-file-pdf"></i>&#160;Reporte (F8)
+                    </h:outputLink>
                 </div>
+
+                <!-- Actualizar Categorías y Marcas: activa combos en las celdas de la grilla -->
+                <h:panelGroup layout="block" styleClass="barra-catmarca" rendered="#{not catalogoBean.modoCategoriaMarca and not empty catalogoBean.lista}">
+                    <h:commandLink id="btnActivarCatMarca" action="#{catalogoBean.activarCategoriaMarca}"
+                                   styleClass="btn-toolbar btn-catmarca"
+                                   title="Cambiar la categoría y la marca de varios productos a la vez">
+                        <i class="fa-solid fa-tags"></i>&#160;Actualizar Categorías y Marcas
+                    </h:commandLink>
+                </h:panelGroup>
+
+                <h:panelGroup layout="block" styleClass="barra-catmarca en-edicion" rendered="#{catalogoBean.modoCategoriaMarca}">
+                    <span class="catmarca-ayuda">
+                        <i class="fa-solid fa-circle-info"></i>
+                        Elija la categoría y la marca en la grilla (puede cambiar de página) y pulse <strong>Guardar Cambios</strong>.
+                        <br /><strong>Enter</strong> o <strong>→</strong> celda siguiente · <strong>←</strong> anterior ·
+                        <strong>↑ ↓</strong> cambian la opción · <strong>Alt+↓</strong> abre la lista.
+                    </span>
+                    <span class="catmarca-contador" id="contadorCatMarca"
+                          data-total="#{catalogoBean.cambiosCategoriaMarca}">#{catalogoBean.cambiosCategoriaMarca} filas cambiadas</span>
+                    <h:commandLink id="btnGuardarCatMarca" action="#{catalogoBean.guardarCategoriaMarca}"
+                                   styleClass="btn-toolbar btn-guardar-catmarca"
+                                   onclick="return confirmarCatMarca();">
+                        <i class="fa-solid fa-floppy-disk"></i>&#160;Guardar Cambios (F4)
+                    </h:commandLink>
+                    <h:commandLink id="btnCancelarCatMarca" action="#{catalogoBean.cancelarCategoriaMarca}" immediate="true"
+                                   styleClass="btn-toolbar btn-cancelar-catmarca"
+                                   onclick="return confirm('¿Descartar los cambios de categoría y marca?');">
+                        <i class="fa-solid fa-xmark"></i>&#160;Cancelar (Esc)
+                    </h:commandLink>
+                </h:panelGroup>
 
                 <div class="tabla-scroll">
                     <table class="tabla-movimientos tabla-productos">
@@ -508,8 +704,32 @@
                                             <small>#{p.producto_ID}#{empty p.codigoBarra ? '' : ' · CB: '.concat(p.codigoBarra)} · #{p.unidadMedida}</small>
                                         </span>
                                     </td>
-                                    <td>#{p.categoria}</td>
-                                    <td>#{p.marca}</td>
+                                    <td>
+                                        <h:outputText value="#{p.categoria}" rendered="#{not catalogoBean.modoCategoriaMarca}" />
+                                        <h:selectOneMenu value="#{catalogoBean.nuevaCategoria[p.producto_ID]}"
+                                                         rendered="#{catalogoBean.modoCategoriaMarca}"
+                                                         styleClass="combo-catmarca"
+                                                         pt:aria-label="Categoría de #{p.nombreProducto}"
+                                                         pt:data-original="#{catalogoBean.originalCategoria[p.producto_ID]}">
+                                            <f:converter converterId="jakarta.faces.Integer" />
+                                            <f:selectItem itemLabel="-- Seleccione --" itemValue="0" />
+                                            <f:selectItems value="#{catalogoBean.listaCategorias}" var="c"
+                                                           itemValue="#{c.categoria_ID}" itemLabel="#{c.nombre}" />
+                                        </h:selectOneMenu>
+                                    </td>
+                                    <td>
+                                        <h:outputText value="#{p.marca}" rendered="#{not catalogoBean.modoCategoriaMarca}" />
+                                        <h:selectOneMenu value="#{catalogoBean.nuevaMarca[p.producto_ID]}"
+                                                         rendered="#{catalogoBean.modoCategoriaMarca}"
+                                                         styleClass="combo-catmarca"
+                                                         pt:aria-label="Marca de #{p.nombreProducto}"
+                                                         pt:data-original="#{catalogoBean.originalMarca[p.producto_ID]}">
+                                            <f:converter converterId="jakarta.faces.Integer" />
+                                            <f:selectItem itemLabel="-- Seleccione --" itemValue="0" />
+                                            <f:selectItems value="#{catalogoBean.listaMarcas}" var="m"
+                                                           itemValue="#{m.marca_ID}" itemLabel="#{m.nombre}" />
+                                        </h:selectOneMenu>
+                                    </td>
                                     <td class="precio-producto">
                                         S/ <h:outputText value="#{p.precioVenta}"><f:convertNumber minFractionDigits="2" maxFractionDigits="2" /></h:outputText>
                                     </td>
@@ -526,6 +746,7 @@
                                         </span>
                                     </td>
                                     <td class="acciones">
+                                        <h:panelGroup rendered="#{not catalogoBean.modoCategoriaMarca}">
                                         <h:commandLink action="#{catalogoBean.editar(p)}" styleClass="accion-btn editar-btn"
                                                        title="Editar producto">
                                             <i class="fa-solid fa-pen"></i>
@@ -535,6 +756,7 @@
                                                        onclick="return confirm('¿Desea eliminar el artículo #{p.producto_ID}? Quedará Inactivo.');">
                                             <i class="fa-solid fa-trash"></i>
                                         </h:commandLink>
+                                        </h:panelGroup>
                                     </td>
                                 </tr>
                             </ui:repeat>
@@ -588,6 +810,7 @@
     </ui:define>
     <ui:define name="scripts">
 <script type="text/javascript">
+//<![CDATA[
 document.addEventListener("DOMContentLoaded", function () {
     "use strict";
 
@@ -628,17 +851,105 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // F5 Buscar, F7 Listar (como frm_Productos)
+    // ---------- Actualizar Categorías y Marcas: marca las filas cambiadas y cuenta los cambios ----------
+    const combos = document.querySelectorAll("select.combo-catmarca");
+    const contador = document.getElementById("contadorCatMarca");
+    // Cambios de otras páginas (los calcula el bean) menos los de esta página al cargar
+    let cambiosOtrasPaginas = 0;
+
+    function marcarFila(fila) {
+        let cambiada = false;
+        fila.querySelectorAll("select.combo-catmarca").forEach(function (combo) {
+            const distinto = combo.value !== combo.dataset.original;
+            combo.classList.toggle("combo-cambiado", distinto);
+            if (distinto) cambiada = true;
+        });
+        fila.classList.toggle("fila-cambiada", cambiada);
+        return cambiada;
+    }
+
+    function contarPagina() {
+        let n = 0;
+        document.querySelectorAll("#product-rows tr").forEach(function (fila) {
+            if (marcarFila(fila)) n++;
+        });
+        return n;
+    }
+
+    function mostrarContador() {
+        if (!contador) return;
+        const total = cambiosOtrasPaginas + contarPagina();
+        contador.textContent = total + (total === 1 ? " fila cambiada" : " filas cambiadas");
+        contador.dataset.actual = total;
+    }
+
+    if (combos.length) {
+        cambiosOtrasPaginas = Number(contador ? contador.dataset.total : 0) - contarPagina();
+        mostrarContador();
+        combos.forEach(function (combo, indice) {
+            combo.addEventListener("change", mostrarContador);
+            combo.addEventListener("keydown", function (evento) {
+                moverConTeclado(evento, indice);
+            });
+        });
+        // Al activar la edición el cursor queda en la primera celda
+        combos[0].focus();
+    }
+
+    /*
+     * Navegación con teclado entre los combos (orden: Categoría, Marca, Categoría de la fila siguiente...):
+     *   Enter o flecha derecha      -> celda siguiente (desde la última pasa a Guardar Cambios)
+     *   Shift+Enter o flecha izq.   -> celda anterior
+     *   Flecha arriba / abajo       -> cambian la opción del combo (comportamiento normal)
+     *   Alt+flecha abajo o Espacio  -> abre la lista del combo
+     * Con la lista abierta las teclas las maneja el navegador: Enter elige la opción y cierra la lista;
+     * un segundo Enter pasa a la celda siguiente.
+     */
+    function moverConTeclado(evento, indice) {
+        if (evento.altKey || evento.ctrlKey) return;
+        let destino = null;
+        if ((evento.key === "Enter" && !evento.shiftKey) || evento.key === "ArrowRight") {
+            destino = indice + 1;
+        } else if ((evento.key === "Enter" && evento.shiftKey) || evento.key === "ArrowLeft") {
+            destino = indice - 1;
+        }
+        if (destino === null) return;
+        // preventDefault: en Windows las flechas izq./der. cambiarían la opción y Enter enviaría el formulario
+        evento.preventDefault();
+        if (destino < 0) return;
+        const siguiente = destino < combos.length ? combos[destino] : document.getElementById("btnGuardarCatMarca");
+        if (siguiente) {
+            siguiente.focus();
+            siguiente.scrollIntoView({ block: "nearest" });
+        }
+    }
+
+    window.confirmarCatMarca = function () {
+        const total = contador ? Number(contador.dataset.actual || 0) : 0;
+        if (total === 0) {
+            alert("No ha cambiado la categoría ni la marca de ningún producto.");
+            return false;
+        }
+        return confirm("¿Guardar la categoría y marca de " + total + (total === 1 ? " producto?" : " productos?"));
+    };
+
+    // F5 Buscar, F7 Listar (como frm_Productos); en edición de categorías y marcas: F4 Guardar, Esc Cancelar
     document.addEventListener("keydown", function (evento) {
         let id = null;
         if (evento.key === "F5") id = "btnBuscarProducto";
         if (evento.key === "F7") id = "btnListarProductos";
-        if (id) {
+        if (evento.key === "F8") id = "btnReporteProductos";   // abre el PDF en otra pestaña
+        if (evento.key === "F4") id = "btnGuardarCatMarca";
+        if (evento.key === "Escape") id = "btnCancelarCatMarca";
+        const boton = id ? document.getElementById(id) : null;
+        if (evento.key === "F5" || evento.key === "F4") evento.preventDefault();   // F5 no recarga la página
+        if (boton) {
             evento.preventDefault();
-            document.getElementById(id).click();
+            boton.click();
         }
     });
 });
+//]]>
 </script>
     </ui:define>
 </ui:composition>

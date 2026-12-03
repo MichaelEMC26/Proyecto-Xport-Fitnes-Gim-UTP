@@ -5,6 +5,7 @@ import com.registro.dto.UsuarioDTO;
 import com.registro.facade.CajaFACADE;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.application.FacesMessage;
+import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Named;
 import java.io.Serializable;
@@ -39,8 +40,15 @@ public class CierreCajaBean implements Serializable {
     private double cajaInicial, ventaDia, ventaContado, ventaCredito, ventaEfectivo, ventaDeposito, gastos, cobros;
     private double cajaParcial, efectivoActual;
 
+    // Campos nuevos de AperturaCierreCaja (informativos: no cambian el cálculo de caja parcial)
+    private boolean chkVirtual, chkTarjeta, chkTarjetaCom, chkNotaCred, chkAnulada;
+    private double pagoVirtual, ventaTarjeta, ventaTarjetaCom, ventaNotaCred, ventaAnulada;
+    private int totDctosAnul;
+
     private boolean calculado;                   // btnCerrarCaja.Enabled
     private boolean cerrado;
+    /** Proceso al que se quería entrar cuando se pidió cerrar el turno del día anterior (o null). */
+    private String destino;
     private int idCierreImpreso = -1;
     private CajaDTO ticket;
 
@@ -68,6 +76,17 @@ public class CierreCajaBean implements Serializable {
             fechaTurno = caja.getFechaTurno() != null ? caja.getFechaTurno().toLocalDate() : LocalDate.now();
             fechaTurno2 = fechaTurno;
             cajaInicial = caja.getMontoInicial();
+
+            // Llegó desde CajaAbiertaFilter: la caja abierta es de un día anterior y hay que cerrarla
+            // antes de entrar al proceso (?destino=...). El destino se guarda para continuar al cerrar.
+            destino = CajaBean.destinoValido(FacesContext.getCurrentInstance().getExternalContext()
+                    .getRequestParameterMap().get("destino"));
+            if (destino != null && fechaTurno.isBefore(LocalDate.now())) {
+                CajaBean.mensaje(FacesMessage.SEVERITY_WARN, "Hay un turno de caja abierto del "
+                        + fechaTurno.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + " (turno " + nombreTurno(caja.getTurno()) + "). Ciérrelo para poder ingresar a "
+                        + CajaBean.nombreProceso(destino) + ".");
+            }
         } catch (RuntimeException ex) {
             CajaBean.mensaje(FacesMessage.SEVERITY_ERROR, ex.getMessage());
         }
@@ -86,11 +105,17 @@ public class CierreCajaBean implements Serializable {
     // Casillas: al marcar trae el monto, al desmarcar 0.00 (checkXxx_CheckedChanged)
     // ---------------------------------------------------------
 
-    public void cambioVentaDia()  { ventaDia      = chkVentaDia  ? facade().MontoVentaDiaXTurnoF(codEmp(), fechaConsulta(), turno()) : 0; invalidar(); }
-    public void cambioContado()   { ventaContado  = chkContado   ? facade().MontoVentaDiaContadoXTurnoF(codEmp(), fechaConsulta(), turno()) : 0; invalidar(); }
-    public void cambioCredito()   { ventaCredito  = chkCredito   ? facade().MontoVentaDiaCreditoXTurnoF(codEmp(), fechaConsulta(), turno()) : 0; invalidar(); }
-    public void cambioEfectivo()  { ventaEfectivo = chkEfectivo  ? facade().MontoVentaDiaEfectivoXTurnoF(codEmp(), fechaConsulta(), turno()) : 0; invalidar(); }
-    public void cambioDeposito()  { ventaDeposito = chkDeposito  ? facade().MontoVentaDiaDepositoXTurnoF(codEmp(), fechaConsulta(), turno()) : 0; invalidar(); }
+    // Venta global, contado (pagado), crédito (CtasXCobrar, NroRegistro = Pedido_ID), efectivo y depósito:
+    // CajaDAO.MontosVentaTurno. Así una venta mixta (parte pagada + parte a crédito) cuadra en caja.
+    public void cambioVentaDia()  { ventaDia      = chkVentaDia  ? montosVenta().getVentaDia() : 0; invalidar(); }
+    public void cambioContado()   { ventaContado  = chkContado   ? montosVenta().getVentaContado() : 0; invalidar(); }
+    public void cambioCredito()   { ventaCredito  = chkCredito   ? montosVenta().getVentaCredito() : 0; invalidar(); }
+    public void cambioEfectivo()  { ventaEfectivo = chkEfectivo  ? montosVenta().getVentaEfectivo() : 0; invalidar(); }
+    public void cambioDeposito()  { ventaDeposito = chkDeposito  ? montosVenta().getVentaDeposito() : 0; invalidar(); }
+
+    private CajaDTO montosVenta() {
+        return facade().MontosVentaTurnoF(codEmp(), fechaConsulta(), turno());
+    }
     public void cambioGastos()    { gastos        = chkGastos    ? facade().ListaGastosDiaXTurnoF(codEmp(), fechaConsulta(), idApertura()).getMonto() : 0; invalidar(); }
     public void cambioCobros()    { cobros        = chkCobros    ? facade().ListaCobrosDiaXTurnoF(codEmp(), fechaConsulta(), idApertura()).getMonto() : 0; invalidar(); }
 
@@ -100,9 +125,32 @@ public class CierreCajaBean implements Serializable {
         try {
             cambioVentaDia(); cambioContado(); cambioCredito(); cambioEfectivo();
             cambioDeposito(); cambioGastos(); cambioCobros();
+            cargarComplementarios();
         } catch (RuntimeException ex) {
             CajaBean.mensaje(FacesMessage.SEVERITY_ERROR, ex.getMessage());
         }
+    }
+
+    // Casillas de los campos nuevos (cuadro Forma de pago): al marcar trae el monto, al desmarcar 0.00
+    public void cambioVirtual()    { cargarComplementarios(); invalidar(); }
+    public void cambioTarjeta()    { cargarComplementarios(); invalidar(); }
+    public void cambioTarjetaCom() { cargarComplementarios(); invalidar(); }
+    public void cambioNotaCred()   { cargarComplementarios(); invalidar(); }
+    public void cambioAnulada()    { cargarComplementarios(); invalidar(); }
+
+    /**
+     * Virtual, tarjeta (con y sin comisión), nota de crédito y anulados del turno
+     * (CajaDAO.MontosComplementariosXTurno). Solo toma los montos de las casillas marcadas.
+     */
+    private void cargarComplementarios() {
+        boolean alguna = chkVirtual || chkTarjeta || chkTarjetaCom || chkNotaCred || chkAnulada;
+        CajaDTO m = alguna ? facade().MontosComplementariosXTurnoF(codEmp(), fechaConsulta(), turno()) : new CajaDTO();
+        pagoVirtual     = chkVirtual    ? m.getPagoVirtual()     : 0;
+        ventaTarjeta    = chkTarjeta    ? m.getVentaTarjeta()    : 0;
+        ventaTarjetaCom = chkTarjetaCom ? m.getVentaTarjetaCom() : 0;
+        ventaNotaCred   = chkNotaCred   ? m.getVentaNotaCred()   : 0;
+        ventaAnulada    = chkAnulada    ? m.getVentaAnulada()    : 0;
+        totDctosAnul    = chkAnulada    ? m.getTotDctosAnul()    : 0;
     }
 
     /** Si cambian los montos hay que volver a calcular antes de cerrar. */
@@ -112,6 +160,7 @@ public class CierreCajaBean implements Serializable {
     public void activarTodos() {
         if (caja == null || cerrado) return;
         chkVentaDia = chkContado = chkCredito = chkEfectivo = chkDeposito = chkGastos = chkCobros = true;
+        chkVirtual = chkTarjeta = chkTarjetaCom = chkNotaCred = chkAnulada = true;
         refrescar();
     }
 
@@ -120,13 +169,17 @@ public class CierreCajaBean implements Serializable {
         if (cerrado) return;
         chkVentaDia = chkContado = chkCredito = chkEfectivo = chkDeposito = chkGastos = chkCobros = false;
         ventaDia = ventaContado = ventaCredito = ventaEfectivo = ventaDeposito = gastos = cobros = 0;
+        chkVirtual = chkTarjeta = chkTarjetaCom = chkNotaCred = chkAnulada = false;
+        pagoVirtual = ventaTarjeta = ventaTarjetaCom = ventaNotaCred = ventaAnulada = 0;
+        totDctosAnul = 0;
         cajaParcial = efectivoActual = 0;
         calculado = false;
     }
 
     /** CALCULAR habilitado cuando al menos una casilla está marcada (btncalcular.Enabled). */
     public boolean isPuedeCalcular() {
-        return caja != null && !cerrado && (chkVentaDia || chkContado || chkCredito || chkEfectivo || chkDeposito || chkGastos || chkCobros);
+        return caja != null && !cerrado && (chkVentaDia || chkContado || chkCredito || chkEfectivo || chkDeposito || chkGastos || chkCobros
+                || chkVirtual || chkTarjeta || chkTarjetaCom || chkNotaCred || chkAnulada);
     }
 
     /** btncalcular_Click */
@@ -162,6 +215,12 @@ public class CierreCajaBean implements Serializable {
             a.setTurno(turno());
             a.setCodEmp(codEmp());
             a.setUsuarioMod(codResp);
+            a.setVentaNotaCred(ventaNotaCred);
+            a.setVentaAnulada(ventaAnulada);
+            a.setTotDctosAnul(totDctosAnul);
+            a.setPagoVirtual(pagoVirtual);
+            a.setVentaTarjeta(ventaTarjeta);
+            a.setVentaTarjetaCom(ventaTarjetaCom);
 
             if (!facade().UpdateAperturaCierreCajaF(a)) {
                 CajaBean.mensaje(FacesMessage.SEVERITY_ERROR, "No se pudo cerrar la caja.");
@@ -253,9 +312,35 @@ public class CierreCajaBean implements Serializable {
     public double getCobros() { return cobros; }
     public double getCajaParcial() { return cajaParcial; }
     public double getEfectivoActual() { return efectivoActual; }
+    public boolean isChkVirtual() { return chkVirtual; }
+    public void setChkVirtual(boolean v) { chkVirtual = v; }
+    public boolean isChkTarjeta() { return chkTarjeta; }
+    public void setChkTarjeta(boolean v) { chkTarjeta = v; }
+    public boolean isChkTarjetaCom() { return chkTarjetaCom; }
+    public void setChkTarjetaCom(boolean v) { chkTarjetaCom = v; }
+    public boolean isChkNotaCred() { return chkNotaCred; }
+    public void setChkNotaCred(boolean v) { chkNotaCred = v; }
+    public boolean isChkAnulada() { return chkAnulada; }
+    public void setChkAnulada(boolean v) { chkAnulada = v; }
+
+    public double getPagoVirtual() { return pagoVirtual; }
+    public double getVentaTarjeta() { return ventaTarjeta; }
+    public double getVentaTarjetaCom() { return ventaTarjetaCom; }
+    public double getVentaNotaCred() { return ventaNotaCred; }
+    public double getVentaAnulada() { return ventaAnulada; }
+    public int getTotDctosAnul() { return totDctosAnul; }
 
     public boolean isCalculado() { return calculado; }
     public boolean isCerrado() { return cerrado; }
+    /** Hay un proceso pendiente (Punto de Venta, Membresías, Asistencia...) al que continuar tras cerrar. */
+    public boolean isConDestino() { return destino != null; }
+    public String getNombreDestino() { return destino == null ? "" : CajaBean.nombreProceso(destino); }
+    /** Apertura de la caja de hoy; al aperturar, CajaBean continúa al proceso pedido. */
+    public String getUrlContinuar() {
+        return FacesContext.getCurrentInstance().getExternalContext().getRequestContextPath()
+                + "/AperturaCaja.xhtml?destino=" + java.net.URLEncoder.encode(destino == null ? "" : destino,
+                        java.nio.charset.StandardCharsets.UTF_8);
+    }
     public boolean isPuedeReporte() { return idCierreImpreso >= 0; }
     public CajaDTO getTicket() { return ticket; }
     public String getTicketTurno() { return ticket == null ? "" : nombreTurno(ticket.getTurno()); }

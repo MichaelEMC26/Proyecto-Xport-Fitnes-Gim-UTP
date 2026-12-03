@@ -79,11 +79,43 @@ public final class InformeCajaDTO {
         public void setSaldo(double saldo) { this.saldo = saldo; }
     }
 
-    /** Turno de caja del día (AperturaCierreCaja). */
+    /**
+     * Turno de caja (AperturaCierreCaja), una fila de la grilla "Consulta de turnos por días".
+     * Los montos por forma de pago (efectivo, virtual, depósito, tarjeta, crédito, otros) se calculan de las
+     * ventas del turno (DetalleFormasPago), así también tienen valor los turnos que siguen abiertos.
+     */
     public static class Turno implements Serializable {
         private static final long serialVersionUID = 1L;
         private int idAperturaCierre;
+        private java.time.LocalDate fecha;
         private String turno;
+        private double efectivo, virtual, deposito, tarjeta, credito, otros;
+        private double efectivoActual;
+
+        public java.time.LocalDate getFecha() { return fecha; }
+        public void setFecha(java.time.LocalDate fecha) { this.fecha = fecha; }
+        public double getEfectivo() { return efectivo; }
+        public double getVirtual() { return virtual; }
+        public double getDeposito() { return deposito; }
+        public double getTarjeta() { return tarjeta; }
+        public double getCredito() { return credito; }
+        public double getOtros() { return otros; }
+        /** Venta del día del turno = suma de todas sus formas de pago. */
+        public double getVentaDia() { return efectivo + virtual + deposito + tarjeta + credito + otros; }
+        public double getEfectivoActual() { return efectivoActual; }
+        public void setEfectivoActual(double efectivoActual) { this.efectivoActual = efectivoActual; }
+
+        /** Suma un pago del turno en su columna (tipo de FormasPagoVentaBean.tipo). */
+        public void sumarPago(String tipo, double monto) {
+            switch (tipo) {
+                case "efectivo" -> efectivo += monto;
+                case "virtual" -> virtual += monto;
+                case "deposito" -> deposito += monto;
+                case "tarjeta" -> tarjeta += monto;
+                case "credito" -> credito += monto;
+                default -> otros += monto;   // nota de crédito u otra forma de pago
+            }
+        }
         private String responsable;
         private String horaIni;
         private String horaCierre;
@@ -114,11 +146,21 @@ public final class InformeCajaDTO {
         public void setEfectivoCierre(double efectivoCierre) { this.efectivoCierre = efectivoCierre; }
     }
 
-    /** Monto por forma de pago (DetalleFormasPago). */
+    /** Monto por forma de pago (DetalleFormasPago). En PagosXTurno trae además la fecha, el turno y el ID. */
     public static class FormaPago implements Serializable {
         private static final long serialVersionUID = 1L;
         private String nombre;
         private double monto;
+        private java.time.LocalDate fecha;
+        private String turno;
+        private String idFormaPago;
+
+        public java.time.LocalDate getFecha() { return fecha; }
+        public void setFecha(java.time.LocalDate fecha) { this.fecha = fecha; }
+        public String getTurno() { return turno; }
+        public void setTurno(String turno) { this.turno = turno; }
+        public String getIdFormaPago() { return idFormaPago; }
+        public void setIdFormaPago(String idFormaPago) { this.idFormaPago = idFormaPago; }
 
         public String getNombre() { return nombre; }
         public void setNombre(String nombre) { this.nombre = nombre; }

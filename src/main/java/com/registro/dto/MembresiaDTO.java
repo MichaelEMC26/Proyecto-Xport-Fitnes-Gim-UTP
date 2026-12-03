@@ -84,6 +84,7 @@ public class MembresiaDTO {
     
     private String CodDia;
     private String Dia;
+    private int ToleranciaPago;
     
     public MembresiaDTO(){
     
@@ -223,4 +224,7 @@ public class MembresiaDTO {
     
     public String getDia(){return Dia;}
     public void setDia(String Dia){this.Dia = Dia;}
+    
+    public int getToleranciaPago(){return ToleranciaPago;}
+    public void setToleranciaPago(int ToleranciaPago){this.ToleranciaPago = ToleranciaPago;}
 }

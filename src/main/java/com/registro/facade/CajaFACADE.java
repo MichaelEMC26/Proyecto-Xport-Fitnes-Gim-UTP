@@ -76,6 +76,15 @@ public class CajaFACADE {
         return dao.MontoVentaDiaDepositoXTurno(CodEmp, FechaTurno, Turno);
     }
 
+    /** Venta global, pagado (efectivo / otros medios) y crédito de CtasXCobrar del turno. */
+    public CajaDTO MontosVentaTurnoF(String CodEmp, LocalDateTime FechaTurno, String Turno) {
+        return dao.MontosVentaTurno(CodEmp, FechaTurno, Turno);
+    }
+
+    public CajaDTO MontosComplementariosXTurnoF(String CodEmp, LocalDateTime FechaTurno, String Turno) {
+        return dao.MontosComplementariosXTurno(CodEmp, FechaTurno, Turno);
+    }
+
     public boolean UpdateAperturaCierreCajaF(CajaDTO apertura) {
         return dao.UpdateAperturaCierreCaja(apertura);
     }

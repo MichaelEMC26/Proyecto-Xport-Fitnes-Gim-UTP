@@ -23,6 +23,11 @@ public class PuntoVentaFACADE {
 
     public List<PuntoVentaDTO> Lista_TiposDocF() { return dao.Lista_TiposDoc(); }
 
+    /** Días de tolerancia de pago del plan (Membresia.ToleranciaPago, sp_ListaTiempoToleranciaXCodMembresia). */
+    public PuntoVentaDTO ListaTiempoToleranciaXCodMembresiaF(String CodigoM) {
+        return dao.ListaTiempoToleranciaXCodMembresia(CodigoM);
+    }
+
     public List<PuntoVentaDTO> ListaConfiguracionSistemaF() { return dao.ListaConfiguracionSistema(); }
 
     public List<PuntoVentaDTO> ListaAperturaCierreCajaAbiertoF(String codEmp) { return dao.ListaAperturaCierreCajaAbierto(codEmp); }
@@ -108,21 +113,30 @@ public class PuntoVentaFACADE {
                 cab.setNro_Doc(cab.getVenta_id());     // la nota de venta usa el Pedido_ID (lo pone el procedimiento)
             }
 
-            // 3. Cliente (solo si no existe), cabecera y correlativo de la serie
+            // 3. Pago mixto (frm_Busqueda_FormaPago): cada forma de pago, también la parte a crédito, va a
+            //    TempDetalleFormasPago; sp_Insert_CabeceraVentas la pasa a DetalleFormasPago en esta transacción.
+            dao.DeleteTempDetalleFormasPago(cn, cab.getCodEmp(), cab.getPedido_ID());
+            dao.InsertTempDetalleFormasPago(cn, cab, pagos);
+
+            // 4. Cliente (solo si no existe), cabecera (+ temporal -> DetalleFormasPago) y correlativo de la serie
             dao.RegistraClienteSiNoExiste(cn, cab);
             dao.Insert_CabeceraVentas(cn, cab);
             if (usaSerie) {
                 dao.ConfiguracionSeries_Actualiza(cn, cab.getCodEmp(), tipoDoc, cab.getNroSerie(), cab.getNro_Doc());
             }
+            // Respaldo: si el procedimiento de la BD no pasó el temporal, se graban las formas de pago aquí
+            if (dao.QuedanTempDetalleFormasPago(cn, cab.getCodEmp(), cab.getPedido_ID())) {
+                dao.ReemplazaDetalleFormasPago(cn, cab, pagos);
+                dao.DeleteTempDetalleFormasPago(cn, cab.getCodEmp(), cab.getPedido_ID());
+            }
 
-            // 4. Detalle (descuenta stock) y formas de pago
+            // 5. Detalle (descuenta stock)
             dao.Insert_Detalle_Ventas(cn, cab, detalles);
-            dao.ReemplazaDetalleFormasPago(cn, cab, pagos);
 
             // 4b. Membresías: sp_Insert_Detalle_Ventas pasa a Efectiva la suscripción cuando la línea vendida es
             //     su plan (sql/membresia_pago_en_detalle.sql). El programa no la actualiza, así no se hace dos veces.
 
-            // 5. Comprobante electrónico (boleta y factura) y cuenta por cobrar (crédito)
+            // 6. Comprobante electrónico (boleta y factura) y cuenta por cobrar: solo la parte a crédito (cab.Monto)
             if (usaSerie) dao.InsertCont_CabCompVentas(cn, cab);
             if (esCredito(cab)) dao.InsertCtasXCobrar(cn, cab);
 
@@ -165,7 +179,7 @@ public class PuntoVentaFACADE {
             // Detalle: devuelve el stock del detalle anterior, lo borra y graba el nuevo.
             // La suscripción cobrada en esta venta sigue Efectiva: solo sp_Insert_CabeceraVentas la marca
             // (sp_Update_CabeceraVentas no), así que aquí no se toca su estado.
-            dao.RevierteDetalleVenta(cn, cab);
+            /*dao.RevierteDetalleVenta(cn, cab);*/
             dao.Insert_Detalle_Ventas(cn, cab, detalles);
             dao.ReemplazaDetalleFormasPago(cn, cab, pagos);
 

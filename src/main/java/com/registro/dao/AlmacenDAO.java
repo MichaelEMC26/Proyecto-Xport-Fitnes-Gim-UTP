@@ -205,6 +205,152 @@ public class AlmacenDAO {
         return false;
     }
 
+    // ------------------------------------------------------------------ actualizar stock (inventario)
+
+    /**
+     * sp_AlmacenPrincipalXEmpresa: primer almacén de la empresa (Almacenes.Almacen_id).
+     * Devuelve 1 si la empresa no tiene almacenes registrados.
+     */
+    public int AlmacenPrincipal(String CodEmp) {
+        String sql = "{call sp_AlmacenPrincipalXEmpresa(?)}";
+
+        try (Connection cn = ConexionBD.obtenerConexion();
+             CallableStatement cs = cn.prepareCall(sql)) {
+
+            cs.setString(1, CodEmp);
+            try (ResultSet rs = cs.executeQuery()) {
+                if (rs.next()) {
+                    int id = rs.getInt(1);
+                    if (!rs.wasNull()) return id;
+                }
+            }
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+        }
+        return 1;
+    }
+
+    /** sp_Update_Stock_ArticulosXAlmacenes (@Almacen_id, @Producto_ID, @Cantidad): deja el stock contado (StockReal). */
+    private void Update_Stock_ArticulosXAlmacenes(Connection cn, AlmacenDTO a) throws SQLException {
+        try (CallableStatement cs = cn.prepareCall("{call sp_Update_Stock_ArticulosXAlmacenes(?,?,?)}")) {
+            cs.setString(1, String.valueOf(a.getCodAlmacen()));
+            cs.setString(2, a.getCodProd());
+            cs.setDouble(3, a.getStockReal());
+            cs.execute();
+        }
+    }
+
+    /**
+     * sp_InsertaInventarioInconsistenciaStock: registra StockSistema / StockReal / Diferencia del artículo
+     * en InventarioAjustesStock y el movimiento de almacén 12 "Actualizacion de Stock".
+     */
+    private void InsertaInventarioInconsistenciaStock(Connection cn, AlmacenDTO a) throws SQLException {
+        try (CallableStatement cs = cn.prepareCall("{call sp_InsertaInventarioInconsistenciaStock(?,?,?,?,?,?,?,?,?,?)}")) {
+            cs.setInt(1, a.getCodAlmacen());
+            cs.setDate(2, fecha(a.getFechaInv()));
+            cs.setInt(3, a.getPersonal_ID());
+            cs.setString(4, a.getResponsable());
+            cs.setString(5, a.getCodProd());
+            cs.setDouble(6, a.getStockSistema());
+            cs.setDouble(7, a.getStockReal());
+            cs.setDouble(8, a.getDiferencia());
+            cs.setString(9, a.getObservacion());
+            cs.setString(10, a.getCodEmp());
+
+            cs.execute();
+        }
+    }
+
+    /** Actualiza el stock de un artículo (conexión propia). */
+    public boolean Update_Stock_ArticulosXAlmacenes(AlmacenDTO a) {
+        try (Connection cn = ConexionBD.obtenerConexion()) {
+            Update_Stock_ArticulosXAlmacenes(cn, a);
+            return true;
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+        }
+        return false;
+    }
+
+    /** Registra la inconsistencia de un artículo (conexión propia). */
+    public boolean InsertaInventarioInconsistenciaStock(AlmacenDTO a) {
+        try (Connection cn = ConexionBD.obtenerConexion()) {
+            InsertaInventarioInconsistenciaStock(cn, a);
+            return true;
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+        }
+        return false;
+    }
+
+    /**
+     * Botón Actualizar [F4] de ActualizarStockInventario, igual que UpdateStock2 de
+     * frm_Actualizar_Stock_InventarioXAlmacenes: por cada artículo llama
+     * sp_Update_Stock_ArticulosXAlmacenes y luego sp_InsertaInventarioInconsistenciaStock,
+     * todo en UNA transacción; si un artículo falla no se graba ninguno.
+     *
+     * @return null si se grabó todo; si no, el mensaje del error.
+     */
+    public String ActualizarStockInventario(List<AlmacenDTO> articulos) {
+        Connection cn = null;
+        String actual = "";
+        try {
+            cn = ConexionBD.obtenerConexion();
+            cn.setAutoCommit(false);
+            for (AlmacenDTO a : articulos) {
+                actual = a.getCodProd();
+                Update_Stock_ArticulosXAlmacenes(cn, a);
+                InsertaInventarioInconsistenciaStock(cn, a);
+            }
+            cn.commit();
+            return null;
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+            if (cn != null) {
+                try { cn.rollback(); } catch (SQLException e) { e.printStackTrace(); }
+            }
+            return "No se grabó ningún cambio. Error en el artículo " + actual + ": " + ex.getMessage();
+        } finally {
+            if (cn != null) {
+                try { cn.setAutoCommit(true); cn.close(); } catch (SQLException e) { e.printStackTrace(); }
+            }
+        }
+    }
+
+    /** sp_ListaInventarioInconsistenciaStock: reporte de inconsistencias de stock de una fecha. */
+    public List<AlmacenDTO> ListaInventarioAjustesStock(String CodEmp, LocalDateTime FechaInv) {
+        List<AlmacenDTO> lista = new ArrayList<>();
+        String sql = "{call sp_ListaInventarioAjustesStock(?,?)}";
+
+        try (Connection cn = ConexionBD.obtenerConexion();
+             CallableStatement cs = cn.prepareCall(sql)) {
+
+            cs.setString(1, CodEmp);
+            cs.setDate(2, fecha(FechaInv));
+            try (ResultSet rs = cs.executeQuery()) {
+                while (rs.next()) {
+                    AlmacenDTO a = new AlmacenDTO();
+                    a.setCodAlmacen(rs.getInt("CodAlmacen"));
+                    a.setFechaInv(fecha(rs, "FechaInv"));
+                    a.setPersonal_ID(rs.getInt("Personal_ID"));
+                    a.setResponsable(texto(rs, "Responsable"));
+                    a.setCodProd(texto(rs, "Producto_ID"));
+                    a.setDescripcion(texto(rs, "Descripcion"));
+                    a.setStockReal(numero(rs, "StockReal"));
+                    a.setDiferencia(numero(rs, "Diferencia"));
+                    a.setObservacion(texto(rs, "Observacion"));
+                    a.setTotalCosto(numero(rs, "TotalCosto"));
+                    a.setEstado(texto(rs, "Estado"));
+                    
+                    lista.add(a);
+                }
+            }
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+        }
+        return lista;
+    }
+
     /** sp_GeneraAperturaInventarioInicial: genera la apertura e inventario inicial (FechaInicio..FechaCierre). */
     public boolean GeneraAperturaInventarioInicial(AlmacenDTO a) {
         String sql = "{? = call sp_GeneraAperturaInventarioInicial(?,?,?,?,?)}";

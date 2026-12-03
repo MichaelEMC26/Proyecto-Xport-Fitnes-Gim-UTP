@@ -3,6 +3,8 @@
  *
  * Uso:
  *   FormasPago.abrir(totalConIgv, function (pago) { ... });
+ *   FormasPago.abrir(totalConIgv, callback, { diasCreditoFijo: 5 });   // cobro de membresía:
+ *       el crédito vence hoy + 5 días (Membresia.ToleranciaPago) y la fecha no se puede editar.
  *
  * "pago" (al presionar Aceptar):
  *   { total, opGravada, igv, comision, pagado, vuelto,
@@ -18,6 +20,21 @@
  *   data-m (clave única), data-tipo (panel: efectivo, virtual, tarjeta, deposito, nota, credito, otro),
  *   data-id (IDFormaPago) y data-nombre.
  * Crédito/Deuda (IDFormaPago "06"): pide la fecha de vencimiento y envía CondPago = "Credito".
+ *
+ * DOS PESTAÑAS bordean la elección de la forma de pago. La condición de la venta es la de la ÚLTIMA pestaña
+ * elegida al presionar Aceptar:
+ *   CONTADO  -> menú de formas de pago (sin Crédito/Deuda) y su monto.
+ *   CRÉDITO  -> fecha de vencimiento y monto a crédito = total - lo pagado al contado (no se escribe).
+ * Casos:
+ *   1. Contado simple: se elige la forma de pago (el monto propuesto es el total) y Aceptar graba la venta.
+ *   2. Pago mixto: se pone un monto parcial y Aceptar NO cierra: registra ese pago y muestra la diferencia;
+ *      al elegir otra forma (depósito, tarjeta...) se propone esa diferencia; Aceptar con el total cubierto graba.
+ *   3. Crédito total: pestaña Crédito -> monto = total y fecha de vencimiento; Aceptar graba la venta al crédito
+ *      (CondPago = "Credito") y PuntoVentaBean registra la cuenta por cobrar.
+ *   4. Parte contado + parte crédito: monto parcial en Contado (efectivo, pago virtual...) y luego pestaña
+ *      Crédito -> se muestra la diferencia con la fecha; Aceptar graba al crédito SOLO esa diferencia.
+ * Un monto que solo fue propuesto (no escrito por el cajero ni aceptado) se mueve a la forma de pago que se
+ * elija después y, al pasar a Crédito, se libera para que el crédito sea el total (caso 3).
  * Opción Tarjeta: tarjetas de la tabla TarjetasPago; comisión = PorCom de la tarjeta elegida.
  * Flechas ↑ / ↓: forma de pago anterior / siguiente. Cada forma muestra su imagen arriba.
  */
@@ -114,9 +131,12 @@
         if (!t) return;
         const mc = montoTipo("credito");
         const f = texto("fpFechaVenc");
+        const fija = diasCreditoFijo !== null
+            ? " Vencimiento fijo: tolerancia de pago de la membresía (" + diasCreditoFijo + " días)." : "";
         t.textContent = mc > 0
-            ? "S/ " + fmt(mc) + " a cobrar hasta el " + (f ? fechaPeru(f) : "—") + "."
-            : "Ingrese el monto al crédito y la fecha de vencimiento.";
+            ? "S/ " + fmt(mc) + " a cobrar hasta el " + (f ? fechaPeru(f) : "—") + "." + fija
+            : (diasCreditoFijo !== null ? "Ingrese el monto al crédito." + fija
+                                        : "Ingrese el monto al crédito y la fecha de vencimiento.");
     }
 
     /** Imagen alusiva de la forma de pago en la parte superior. */
@@ -139,21 +159,94 @@
         return METODOS.reduce(function (s, m) { return s + pagos[m]; }, 0);
     }
 
+    /** Condición elegida con las pestañas: "contado" o "credito" (la última que se eligió). */
+    let condicion = "contado";
+    /** Forma de pago cuyo monto solo fue PROPUESTO (el cajero no lo escribió ni lo aceptó), o null. */
+    let propuesto = null;
+
+    /** Total pagado al contado (todas las formas menos Crédito/Deuda). */
+    function pagadoContado() {
+        return METODOS.reduce(function (s, m) { return s + (TIPOS[m] === "credito" ? 0 : pagos[m]); }, 0);
+    }
+
+    /** Lo que falta cubrir con formas de pago al contado. */
+    function faltaContado() {
+        return Math.max(0, redondear(total - pagadoContado()));
+    }
+
+    function ponerMonto(m, v) {
+        pagos[m] = Math.max(0, redondear(v));
+        const inp = inputMonto(m);
+        if (inp && (TIPOS[m] !== "otro" || inp.dataset.m === m)) inp.value = fmt(pagos[m]);
+    }
+
+    /** Monto a crédito = total - lo pagado al contado (solo en la pestaña Crédito). */
+    function ajustarCredito() {
+        const m = claveDeTipo("credito");
+        if (!m) return;
+        ponerMonto(m, condicion === "credito" ? faltaContado() : 0);
+    }
+
+    /** Pestañas CONTADO / CRÉDITO. */
+    function pestana(cond) {
+        const credito = claveDeTipo("credito");
+        if (cond === "credito" && !credito) return;
+        condicion = cond;
+        $("fpTabContado").classList.toggle("activo", cond === "contado");
+        $("fpTabCredito").classList.toggle("activo", cond === "credito");
+        $("fpTabContado").setAttribute("aria-selected", String(cond === "contado"));
+        $("fpTabCredito").setAttribute("aria-selected", String(cond === "credito"));
+        $("fpContenedor").dataset.cond = cond;
+        $("fpSaldoLbl").textContent = cond === "credito" ? "MONTO A CRÉDITO:" : "SALDO (VUELTO):";
+
+        if (cond === "credito") {
+            // Caso 3: un monto que solo se propuso no es un pago: el crédito pasa a ser el total
+            if (propuesto) { ponerMonto(propuesto, 0); propuesto = null; }
+            metodo = credito;
+            mostrarImagen(credito);
+            document.querySelectorAll("#fpOverlay .fp-panel").forEach(function (p) {
+                p.classList.toggle("activo", p.id === "fp-credito");
+            });
+            calcular();
+            const fv = $("fpFechaVenc");
+            if (fv && !fv.readOnly) fv.focus();
+        } else {
+            const vuelta = METODOS.find(function (m) { return TIPOS[m] !== "credito" && pagos[m] > 0; })
+                || claveDeTipo("efectivo") || METODOS.find(function (m) { return TIPOS[m] !== "credito"; });
+            elegir(vuelta);
+        }
+    }
+
     function calcular() {
+        ajustarCredito();
         const com = comision();
         const pag = pagado();
         const dif = redondear(pag - total);
         const esTarjeta = TIPOS[metodo] === "tarjeta";
 
         $("fpTotal").textContent = fmt(total);
-        $("fpPagado").value = fmt(pag);
+        $("fpPagado").value = fmt(condicion === "credito" ? pagadoContado() : pag);
         $("fpMontoSel").textContent = fmt(pagos[metodo] || 0);
         $("fpComision").textContent = fmt(esTarjeta ? com : 0);
         $("fpImporte").textContent = fmt(esTarjeta ? pagos[metodo] + com : (pagos[metodo] || 0));
-        $("fpSaldo").value = fmt(dif);
-        $("fpSaldo").classList.toggle("falta", dif < 0);
-        $("fpAceptar").disabled = dif < -0.005 || total <= 0;
-        $("fpMsg").textContent = dif < -0.005 ? "Falta pagar S/ " + fmt(-dif) : "";
+        if (condicion === "credito") {
+            $("fpSaldo").value = fmt(montoTipo("credito"));
+            $("fpSaldo").classList.remove("falta");
+            $("fpMsg").textContent = "";
+        } else {
+            $("fpSaldo").value = fmt(dif);
+            $("fpSaldo").classList.toggle("falta", dif < 0);
+            $("fpMsg").textContent = dif < -0.005
+                ? "Falta pagar S/ " + fmt(-dif) + ". Acepte para registrar este pago y elija otra forma de pago, o pase a la pestaña Crédito." : "";
+        }
+        $("fpAceptar").disabled = total <= 0;
+        const resumen = $("fpCreditoResumen");
+        if (resumen) {
+            const pc = pagadoContado();
+            resumen.innerHTML = pc > 0
+                ? "Pagado al contado: <b>S/ " + fmt(pc) + "</b> · A crédito (diferencia): <b>S/ " + fmt(faltaContado()) + "</b>"
+                : "Toda la venta a crédito: <b>S/ " + fmt(total) + "</b>";
+        }
 
         // monto de cada forma de pago al lado del botón del menú
         METODOS.forEach(function (m) {
@@ -166,8 +259,23 @@
 
     function elegir(m) {
         if (METODOS.indexOf(m) < 0) return;
+        if (TIPOS[m] === "credito") { pestana("credito"); return; }
+        if (condicion !== "contado") {        // elegir una forma de pago vuelve a la pestaña Contado
+            condicion = "contado";
+            $("fpTabContado").classList.add("activo");
+            $("fpTabCredito").classList.remove("activo");
+            $("fpContenedor").dataset.cond = "contado";
+            $("fpSaldoLbl").textContent = "SALDO (VUELTO):";
+        }
+        // Caso 1: el monto solo propuesto pasa a la forma de pago elegida
+        if (propuesto && propuesto !== m) { ponerMonto(propuesto, 0); propuesto = null; }
         metodo = m;
         const tipo = TIPOS[m];
+        // Caso 2: a una forma de pago sin monto se le propone lo que falta
+        if (!(pagos[m] > 0) && faltaContado() > 0) {
+            pagos[m] = faltaContado();
+            propuesto = m;
+        }
         document.querySelectorAll("#fpMenu button").forEach(function (b) {
             b.classList.toggle("activo", b.dataset.m === m);
             if (b.dataset.m === m) b.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -178,12 +286,14 @@
             inp.dataset.m = m;
             inp.value = fmt(pagos[m]);
         }
+        const im = inputMonto(m);
+        if (im && tipo !== "otro") im.value = fmt(pagos[m]);
         document.querySelectorAll("#fpOverlay .fp-panel").forEach(function (p) {
             p.classList.toggle("activo", p.id === "fp-" + tipo);
         });
         calcular();
         const inp = inputMonto(m);
-        if (inp) inp.focus();
+        if (inp) { inp.focus(); inp.select(); }
     }
 
     /** Datos de cada forma de pago usada (medio, banco, n° de operación...). */
@@ -236,7 +346,10 @@
         });
     }
 
-    function abrir(totalVenta, callback) {
+    /** Días fijos del crédito (tolerancia del plan de membresía) o null si la fecha es libre. */
+    let diasCreditoFijo = null;
+
+    function abrir(totalVenta, callback, opciones) {
         total = redondear(Number(totalVenta) || 0);
         alAceptar = callback;
         if (total <= 0) { alert("Agrega productos a la venta."); return; }
@@ -246,22 +359,33 @@
         document.querySelectorAll("#fpOverlay .fp-monto").forEach(function (i) { i.value = "0.00"; });
         document.querySelectorAll("#fpOverlay .fp-extra input:not([type=radio])").forEach(function (i) { i.value = ""; });
 
-        // Crédito: vencimiento propuesto a 30 días, no antes de hoy
+        // Crédito: vencimiento propuesto a 30 días, no antes de hoy.
+        // Cobro de membresía: hoy + días de tolerancia del plan, sin poder editarlo (control de créditos).
+        const dias = opciones ? Number(opciones.diasCreditoFijo) : NaN;
+        diasCreditoFijo = isFinite(dias) && dias >= 0 ? Math.floor(dias) : null;
         const fv = $("fpFechaVenc");
-        if (fv) { fv.min = fechaISO(0); fv.value = fechaISO(DIAS_CREDITO); }
+        if (fv) {
+            fv.min = fechaISO(0);
+            fv.value = fechaISO(diasCreditoFijo !== null ? diasCreditoFijo : DIAS_CREDITO);
+            fv.readOnly = diasCreditoFijo !== null;
+            fv.classList.toggle("fp-bloqueado", diasCreditoFijo !== null);
+            fv.title = diasCreditoFijo !== null
+                ? "Fijada por la tolerancia de pago de la membresía (" + diasCreditoFijo + " días). No se puede modificar."
+                : "";
+        }
 
-        // Como en la plantilla: se propone pagar todo en efectivo (o con la primera forma de pago)
-        const inicial = claveDeTipo("efectivo") || METODOS[0];
-        pagos[inicial] = total;
+        // Caso 1: por defecto la venta es al CONTADO y se propone el total en efectivo (o la primera forma)
+        condicion = "contado";
+        propuesto = null;
+        $("fpTabCredito").disabled = !claveDeTipo("credito");
+        $("fpTabCredito").title = claveDeTipo("credito") ? "" : "No hay forma de pago Crédito/Deuda activa.";
+        const inicial = claveDeTipo("efectivo") || METODOS.find(function (m) { return TIPOS[m] !== "credito"; }) || METODOS[0];
 
         const base = total / (1 + IGV);
         $("fpDesglose").textContent = "Op. gravada " + fmt(base) + "  |  IGV 18% " + fmt(total - base);
 
         $("fpOverlay").classList.add("abierto");
         elegir(inicial);
-        const inp = inputMonto(inicial);
-        inp.value = fmt(total);
-        inp.select();
     }
 
     function cerrar() {
@@ -276,10 +400,30 @@
             $("fpMsg").textContent = "Elija una tarjeta registrada en Configuraciones → Tarjetas de Pago.";
             return;
         }
-        const credito = montoTipo("credito") > 0;
+        ajustarCredito();
+        if (condicion === "contado") {
+            // Caso 2: pago parcial -> se registra este pago y se pide la diferencia con otra forma de pago
+            const falta = faltaContado();
+            if (falta > 0.005) {
+                propuesto = null;               // el monto parcial queda registrado
+                calcular();
+                $("fpMsg").textContent = "Pago registrado. Pagado S/ " + fmt(pagadoContado()) + " · Falta S/ " + fmt(falta)
+                    + ": elija otra forma de pago (depósito, tarjeta...) y acepte, o pase a la pestaña Crédito.";
+                const sig = METODOS.find(function (m) { return TIPOS[m] !== "credito" && !(pagos[m] > 0); });
+                if (sig) {
+                    const b = document.querySelector('#fpMenu button[data-m="' + sig + '"]');
+                    if (b) b.focus();
+                }
+                return;
+            }
+        } else if (!(montoTipo("credito") > 0)) {
+            $("fpMsg").textContent = "Lo pagado al contado ya cubre el total: no queda saldo para crédito. Vuelva a la pestaña Contado.";
+            return;
+        }
+        const credito = condicion === "credito" && montoTipo("credito") > 0;
+        if (diasCreditoFijo !== null && $("fpFechaVenc")) $("fpFechaVenc").value = fechaISO(diasCreditoFijo);
         const fv = texto("fpFechaVenc");
         if (credito && (!fv || fv < fechaISO(0))) {
-            elegir(claveDeTipo("credito"));
             $("fpMsg").textContent = "Ingrese la fecha de vencimiento del crédito (no puede ser anterior a hoy).";
             $("fpFechaVenc").focus();
             return;
@@ -322,6 +466,7 @@
             const v = Math.max(0, parseFloat(expr) || 0);
             inputMonto(metodo).value = fmt(v);
             pagos[metodo] = v;
+            if (propuesto === metodo) propuesto = null;
             calcular();
             $("fpCalc").classList.remove("abierto");
             return;
@@ -349,6 +494,7 @@
                 const m = inp.id === "fpMontoOtro" ? inp.dataset.m : claveDeTipo(inp.dataset.m);
                 if (!m) return;
                 pagos[m] = Math.max(0, parseFloat(inp.value) || 0);
+                if (propuesto === m) propuesto = null;     // el cajero escribió el monto
                 calcular();
             });
             inp.addEventListener("focus", function () { inp.select(); });
@@ -373,9 +519,13 @@
             if (r > 0 && m) {
                 pagos[m] = r;
                 inputMonto(m).value = fmt(r);
+                if (propuesto === m) propuesto = null;
                 calcular();
             }
         });
+
+        $("fpTabContado").addEventListener("click", function () { pestana("contado"); });
+        $("fpTabCredito").addEventListener("click", function () { pestana("credito"); });
 
         $("fpAceptar").addEventListener("click", aceptar);
         $("fpCancelar").addEventListener("click", cerrar);
@@ -403,9 +553,11 @@
             if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !$("fpCalc").classList.contains("abierto")
                     && e.target.id !== "fpFechaVenc") {
                 e.preventDefault();
-                const i = METODOS.indexOf(metodo);
-                const j = e.key === "ArrowDown" ? Math.min(METODOS.length - 1, i + 1) : Math.max(0, i - 1);
-                if (j !== i) elegir(METODOS[j]);
+                if (condicion !== "contado") return;
+                const lista = METODOS.filter(function (m) { return TIPOS[m] !== "credito"; });
+                const i = lista.indexOf(metodo);
+                const j = e.key === "ArrowDown" ? Math.min(lista.length - 1, i + 1) : Math.max(0, i - 1);
+                if (j !== i) elegir(lista[j]);
                 return;
             }
             if (e.key === "Escape") {

@@ -3,6 +3,8 @@ package com.registro.dao;
 import com.registro.config.ConexionBD;
 import com.registro.dto.ClienteDTO;
 import com.registro.dto.CatalogoDTO;
+import com.registro.dto.PuntoVentaDTO;
+import com.registro.dto.PortalClienteDTO;
 import java.sql.*;
 import java.util.ArrayList;
 
@@ -170,43 +172,71 @@ public class ClienteDAO {
         return registroExitoso;
     }
 
+    /**
+     * sp_Update_Clientes: actualiza el socio (el mismo procedimiento que usa el WinForm, Ven_Mante_ClientesD).
+     *
+     * En la base, sp_Update_Clientes tiene 14 parámetros (@Cliente_ID ... @HuellaDactilar); @FechaCumpleaños
+     * solo existe si se ejecutó sql/socios_update_clientes.sql. Por eso:
+     *  - se llama con parámetros CON NOMBRE (EXEC ... @Param = ?), sin depender del orden;
+     *  - @FechaCumpleaños se envía solo si el procedimiento lo tiene (se consulta una vez en sys.parameters).
+     * Antes se enviaban 15 parámetros posicionales a un procedimiento de 14: SQL Server rechazaba la llamada
+     * ("demasiados argumentos") y el socio no se actualizaba.
+     * Éxito = el procedimiento terminó sin error (no se usa el conteo de filas: con SET NOCOUNT vendría -1).
+     * Si SQL Server rechaza la llamada se lanza IllegalStateException con su mensaje para mostrarlo en pantalla.
+     */
     public boolean actualizarCliente(ClienteDTO cliente) {
-        Connection cn = null;
-        CallableStatement st = null;
-        boolean exito = false;
-        try {
-            cn = ConexionBD.obtenerConexion();
-            // Stored procedure para actualizar cliente
-            String sql = "{call sp_Actualiza_Cliente(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
-            st = cn.prepareCall(sql);
-            
-            st.setString(1, cliente.getCliente_ID());
-            st.setString(2, cliente.getRazonSocial());
-            st.setString(3, cliente.getDireccion());
-            st.setString(4, cliente.getTelefono());
-            st.setString(5, cliente.getEstado());
-            st.setString(6, cliente.getTelefono2());
-            st.setString(7, cliente.getCorreo());
-            st.setString(8, cliente.getSexo());
-            st.setString(9, cliente.getRucDNI());
-            st.setString(10, cliente.getTipoId());
-            st.setString(11, cliente.getFoto());
-            st.setString(12, cliente.getContacto());
-            st.setString(13, cliente.getTelefonoCont());
-            st.setBytes(14, cliente.getHuellaDactilar());
-            st.setTimestamp(15, cliente.getFechaCumpleaños() == null ? null : Timestamp.valueOf(cliente.getFechaCumpleaños()));
-
-            int filas = st.executeUpdate();
-            if (filas > 0) exito = true;
+        try (Connection cn = ConexionBD.obtenerConexion()) {
+            boolean conFecha = updateTieneFechaCumpleanos(cn);
+            String sql = "EXEC dbo.sp_Update_Clientes @Cliente_ID = ?, @RazonSocial = ?, @Direccion = ?, @Telefono = ?,"
+                    + " @Estado = ?, @Telefono2 = ?, @Correo = ?, @Sexo = ?, @RucDNI = ?, @TipoId = ?, @Foto = ?,"
+                    + " @Contacto = ?, @TelefonoCont = ?, @HuellaDactilar = ?"
+                    + (conFecha ? ", @FechaCumpleaños = ?" : "");
+            try (PreparedStatement st = cn.prepareStatement(sql)) {
+                st.setString(1, cliente.getCliente_ID());
+                st.setString(2, cliente.getRazonSocial());
+                st.setString(3, cliente.getDireccion());
+                st.setString(4, cliente.getTelefono());
+                st.setString(5, cliente.getEstado());
+                st.setString(6, cliente.getTelefono2());
+                st.setString(7, cliente.getCorreo());
+                st.setString(8, cliente.getSexo());
+                st.setString(9, cliente.getRucDNI());
+                st.setString(10, cliente.getTipoId());
+                st.setString(11, cliente.getFoto());
+                st.setString(12, cliente.getContacto());
+                st.setString(13, cliente.getTelefonoCont());
+                if (cliente.getHuellaDactilar() != null) st.setBytes(14, cliente.getHuellaDactilar());
+                else st.setNull(14, Types.VARBINARY);           // el SP conserva la huella (ISNULL)
+                if (conFecha) {
+                    if (cliente.getFechaCumpleaños() == null) st.setNull(15, Types.DATE);
+                    else st.setDate(15, java.sql.Date.valueOf(cliente.getFechaCumpleaños().toLocalDate()));
+                }
+                st.execute();
+                return true;
+            }
         } catch (SQLException e) {
             e.printStackTrace();
-        } finally {
-            try {
-                if (st != null) st.close();
-                if (cn != null) cn.close();
-            } catch (Exception e) {}
+            throw new IllegalStateException("No se pudo actualizar el socio: " + e.getMessage(), e);
         }
-        return exito;
+    }
+
+    /** null = aún no consultado. */
+    private static volatile Boolean updateConFecha;
+
+    /** true si sp_Update_Clientes tiene el parámetro @FechaCumpleaños en esta base. */
+    private static boolean updateTieneFechaCumpleanos(Connection cn) {
+        Boolean v = updateConFecha;
+        if (v != null) return v;
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT COUNT(*) FROM sys.parameters WHERE object_id = OBJECT_ID('dbo.sp_Update_Clientes')"
+                + " AND name = '@FechaCumpleaños'");
+             ResultSet rs = ps.executeQuery()) {
+            v = rs.next() && rs.getInt(1) > 0;
+        } catch (SQLException ex) {
+            v = false;                          // sin permiso para consultar: se llama con los 14 de siempre
+        }
+        updateConFecha = v;
+        return v;
     }
 
     public boolean EliminaCliente(ClienteDTO Cliente) {
@@ -511,5 +541,91 @@ public class ClienteDAO {
             e.printStackTrace();
             return "";
         }
+    }
+    
+    /**
+     * sp_lista_ClienteXCorreoCodigo(@Correo, @cliente_id): inicio de sesión del Portal del Cliente (CLIENTE.xhtml).
+     * Usuario = correo registrado del socio; contraseña = su código de cliente. null si no coinciden.
+     * Se cierran conexión, sentencia y resultado (try-with-resources) para no agotar el pool.
+     */
+    public ClienteDTO lista_ClienteXCorreoCodigo(String Correo,String cliente_id)
+    {
+      ClienteDTO cliente = null;
+      String sql = "{call sp_lista_ClienteXCorreoCodigo(?,?)}";
+      try (Connection cn = ConexionBD.obtenerConexion();
+           CallableStatement cs = cn.prepareCall(sql))
+      {
+          cs.setString(1,Correo);
+          cs.setString(2,cliente_id);
+          try (ResultSet rs = cs.executeQuery())
+          {
+              if(rs.next())
+              {
+                    cliente = new ClienteDTO();
+
+                    cliente.setCliente_ID(rs.getString("Cliente_ID"));
+                    cliente.setRazonSocial(rs.getString("RazonSocial"));
+                    cliente.setDireccion(rs.getString("Direccion"));
+                    cliente.setTelefono(rs.getString("Telefono"));
+                    cliente.setEstado(rs.getString("Estado"));
+                    cliente.setTelefono2(rs.getString("Telefono2"));
+                    cliente.setCorreo(rs.getString("Correo"));
+                    cliente.setSexo(rs.getString("Sexo"));
+                    cliente.setRucDNI(rs.getString("RucDNI"));
+                    cliente.setTipoId(rs.getString("TipoId"));
+                    cliente.setFoto(rs.getString("Foto"));
+                    cliente.setContacto(rs.getString("Contacto"));
+                    cliente.setTelefonoCont(rs.getString("TelefonoCont"));
+                    cliente.setHuellaDactilar(rs.getBytes("HuellaDactilar"));
+              }
+          }
+      }
+      catch(SQLException ex)
+      {
+          throw new IllegalStateException("Error al Mostrar los datos " + ex.getMessage());
+      }
+      return cliente;
+    }
+
+    /**
+     * Deudas pendientes del socio para el Portal del Cliente: cuentas por cobrar (CtasXCobrar) con saldo.
+     * NroRegistro = Pedido_ID de la venta (membresía cobrada al crédito o pago mixto con saldo a crédito).
+     */
+    public java.util.List<PortalClienteDTO.Deuda> ListaDeudasXCliente(String CodEmp, String Cliente_ID)
+    {
+      java.util.List<PortalClienteDTO.Deuda> lista = new ArrayList<>();
+      String sql = "SELECT NroRegistro = RTRIM(ISNULL(c.NroRegistro, '')),"
+              + " Documento = RTRIM(ISNULL(c.TipoDocumento, '')) + ' ' + RTRIM(ISNULL(c.NroDocumento, '')),"
+              + " c.FechaEmi, c.FechaVenc, Monto = ISNULL(c.Monto, 0), Saldo = ISNULL(c.SaldoCredito, 0)"
+              + " FROM dbo.CtasXCobrar c"
+              + " WHERE c.CodEmp = ? AND c.Cliente_ID = ? AND ISNULL(c.SaldoCredito, 0) > 0"
+              + " ORDER BY c.FechaEmi DESC";
+      try (Connection cn = ConexionBD.obtenerConexion();
+           PreparedStatement ps = cn.prepareStatement(sql))
+      {
+          ps.setString(1, CodEmp);
+          ps.setString(2, Cliente_ID);
+          try (ResultSet rs = ps.executeQuery())
+          {
+              while (rs.next())
+              {
+                  PortalClienteDTO.Deuda d = new PortalClienteDTO.Deuda();
+                  d.setNroRegistro(rs.getString("NroRegistro"));
+                  d.setDocumento(rs.getString("Documento").trim());
+                  Timestamp emi = rs.getTimestamp("FechaEmi");
+                  Timestamp ven = rs.getTimestamp("FechaVenc");
+                  d.setFechaEmision(emi == null ? null : emi.toLocalDateTime().toLocalDate());
+                  d.setFechaVencimiento(ven == null ? null : ven.toLocalDateTime().toLocalDate());
+                  d.setMonto(rs.getDouble("Monto"));
+                  d.setSaldo(rs.getDouble("Saldo"));
+                  lista.add(d);
+              }
+          }
+      }
+      catch (SQLException ex)
+      {
+          throw new IllegalStateException("No se pudieron consultar las deudas: " + ex.getMessage(), ex);
+      }
+      return lista;
     }
 }

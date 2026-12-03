@@ -355,7 +355,9 @@ public class ClienteBean implements Serializable {
             prepararNuevo(false);
             return "/ListaClientes.xhtml?faces-redirect=true";
         } catch (RuntimeException ex) {
-            mensaje(FacesMessage.SEVERITY_ERROR, "Ocurrió un error al guardar el socio.");
+            // Se muestra el motivo real (p. ej. el error de SQL Server al actualizar)
+            mensaje(FacesMessage.SEVERITY_ERROR, ex.getMessage() != null && !ex.getMessage().isBlank()
+                    ? ex.getMessage() : "Ocurrió un error al guardar el socio.");
             return null;
         }
     }

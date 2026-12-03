@@ -180,7 +180,10 @@ public class PuntoVentaDTO implements Serializable {
 
     /********* Cabecera_Ventas ******/
     private String Impreso;           // "SI" si el comprobante ya se imprimió
-
+    private String CodigoM;   
+    private int ToleranciaPago;
+    
+    
     public PuntoVentaDTO()
     {
         
@@ -573,4 +576,12 @@ public class PuntoVentaDTO implements Serializable {
 
     public String getImpreso(){return Impreso;}
     public void setImpreso(String Impreso){this.Impreso = Impreso;}
+    
+    public String getCodigoM(){return CodigoM;}
+    public void setCodigoM(String CodigoM){this.CodigoM = CodigoM;}
+    
+    public int getToleranciaPago(){return ToleranciaPago;}
+    public void setToleranciaPago(int ToleranciaPago){this.ToleranciaPago = ToleranciaPago;}
+    
+    
 }

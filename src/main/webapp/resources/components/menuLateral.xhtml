@@ -81,13 +81,16 @@
                 <ul class="submenu" id="submenuSocios">
                     <li class="#{cc.attrs.opcion eq 'listarSocios' ? 'submenu-activo' : ''}"><h:link outcome="/ListaClientes.xhtml"><i class="fa-solid fa-list"></i><span>Ver Socios</span></h:link></li>
                     <li class="#{cc.attrs.opcion eq 'registrarSocio' ? 'submenu-activo' : ''}"><h:link outcome="/socios.xhtml"><i class="fa-solid fa-user-plus"></i><span>Registrar Socio</span></h:link></li>
+                    <!-- Portal del Cliente: el socio ingresa con su correo y su código (se abre en otra pestaña) -->
+                    <li class="#{cc.attrs.opcion eq 'portalCliente' ? 'submenu-activo' : ''}"><h:link outcome="/CLIENTE.xhtml" target="_blank"><i class="fa-solid fa-id-badge"></i><span>Portal del Cliente</span></h:link></li>
                 </ul>
             </li>
             <nav:menuPersonal opcion="#{cc.attrs.opcion}"/>
             <!-- Ventas: Ver Ventas, Punto de Venta, Caja y Notas de Crédito (menuVentas.xhtml) -->
             <nav:menuVentas opcion="#{cc.attrs.opcion}"/>
             <nav:menuCatalogo opcion="#{cc.attrs.opcion}"/>
-            <li class="#{cc.attrs.opcion eq 'almacen' ? 'active' : ''}"><h:link outcome="/Almacen.xhtml"><i class="fa-solid fa-warehouse"></i><span>Almacén</span></h:link></li>
+            <!-- Almacén: Ver Existencias y Actualizar Stock Inventario (menuAlmacen.xhtml) -->
+            <nav:menuAlmacen opcion="#{cc.attrs.opcion}"/>
             <!-- Administración: Gastos, Cuentas por Cobrar y Cuentas por Pagar (menuAdministracion.xhtml) -->
             <nav:menuAdministracion opcion="#{cc.attrs.opcion}"/>
             <!-- Configuraciones: último del menú, justo antes de Cambiar contraseña -->

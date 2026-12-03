@@ -571,6 +571,179 @@ from dbo.Inventario
 
 GO
 
+* IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_Update_Stock_ArticulosXAlmacenes')
+BEGIN
+DROP PROC sp_Update_Stock_ArticulosXAlmacenes
+   END
+GO  
+CREATE proc sp_Update_Stock_ArticulosXAlmacenes--'2','004048',100            
+ @Almacen_id varchar(2),            
+ @Producto_ID char(8),            
+ @Cantidad real             
+as            
+
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;      
+        
+	update Detalle_Almacenes set Stock=@Cantidad            
+	where Almacen_id=@Almacen_id and idproducto=@Producto_ID            
+            
+	update productos set StockFinal=(select sum(Stock) from dbo.Detalle_Almacenes where Producto_ID=@Producto_ID)            
+	where  Producto_ID=@Producto_ID            
+                    
+            
+ COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+
+        DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
+        RAISERROR(@ErrorMessage, 16, 1);
+    END CATCH           
+  
+GO
+
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_InsertaInventarioInconsistenciaStock')
+BEGIN
+DROP PROC sp_InsertaInventarioInconsistenciaStock
+   END
+GO 
+CREATE proc sp_InsertaInventarioInconsistenciaStock    
+    
+ @CodAlmacen int,    
+ @FechaInv datetime,    
+ @Personal_ID int,    
+ @Responsable varchar(50),    
+ @Producto_ID varchar(8),    
+ @StockSistema real,    
+ @StockReal real, 
+ @Diferencia real,    
+ @Observacion varchar(500),    
+ @CodEmpresa varchar(2),    
+ @CodMod INT          
+    
+as    
+BEGIN
+
+declare @diferenciaAnt as real    
+declare @fechaturno as datetime    
+declare @turno as varchar(2)    
+declare @PrecioCosto money    
+declare @Hora varchar(10)
+
+
+ SET NOCOUNT ON;
+ SET XACT_ABORT ON;
+
+SET @fechaturno = (SELECT MAX(FechaTurno) FROM AperturaCierreCaja WHERE EstadoCaja='A')    
+SET @turno = (SELECT MAX(Turno) FROM AperturaCierreCaja WHERE EstadoCaja='A')    
+SET @PrecioCosto=(SELECT [PrecioCosto]FROM [dbo].[Productos]WHERE [Producto_ID]=@Producto_ID)    
+SET @Hora=(SELECT CONVERT(CHAR(10),(SELECT GETDATE()),108))  
+
+
+BEGIN TRY
+
+BEGIN TRANSACTION    
+    
+IF NOT EXISTS(SELECT 1  
+   FROM InventarioAjustesStock    
+   WHERE CodEmpresa=@CodEmpresa    
+     AND CodAlmacen=@CodAlmacen    
+	 AND FechaInv=@FechaInv    
+	 AND Producto_ID=@Producto_ID)  
+BEGIN    
+    
+INSERT INTO InventarioAjustesStock([CodAlmacen],[FechaInv],[Personal_ID],[Responsable],[Producto_ID],[StockSistema],
+	                               [StockReal],[Diferencia],[PrecioCosto],[Observacion],[TotalCosto],[CodEmpresa],
+	                               [FechaTurno],[Turno])   
+								   
+     VALUES(@CodAlmacen,@FechaInv,@Personal_ID,@Responsable,@Producto_ID,@StockSistema,@StockReal,@Diferencia,@PrecioCosto,    
+            @Observacion,0,@CodEmpresa,@fechaturno,@turno)    
+    
+  END    
+ ELSE    
+BEGIN    
+
+UPDATE InventarioAjustesStock    
+   SET StockReal=@StockReal,    
+       Diferencia=(@StockSistema+@StockReal),    
+    Observacion=@Observacion    
+   FROM InventarioAjustesStock    
+   WHERE CodEmpresa=@CodEmpresa    
+      AND CodAlmacen=@CodAlmacen    
+      AND FechaInv=@FechaInv    
+      and Producto_ID=@Producto_ID    
+      and FechaTurno=@fechaturno    
+      and Turno = @turno    
+    
+   END    
+
+   DECLARE @vTotalCosto MONEY    
+  
+    
+ 
+    
+SET @vTotalCosto=(SELECT (StockReal*PrecioCosto)    
+                  FROM InventarioAjustesStock    
+       WHERE CodEmpresa=@CodEmpresa    
+      AND CodAlmacen=@CodAlmacen    
+      AND FechaInv=@FechaInv    
+      AND FechaTurno=@fechaturno    
+      AND Producto_ID=@Producto_ID    
+      AND Turno=@turno)    
+    
+    
+UPDATE InventarioAjustesStock    SET TotalCosto=@vTotalCosto    
+   WHERE CodEmpresa=@CodEmpresa    
+      AND CodAlmacen=@CodAlmacen    
+      AND FechaInv=@FechaInv    
+      AND FechaTurno=@fechaturno    
+      AND Producto_ID=@Producto_ID    
+      AND Turno=@turno    
+    
+   ------------------------------------------------------------------------    
+   DECLARE @OpcInv INT    
+   DECLARE @Inventario_ID VARCHAR(8)    
+    
+
+   declare @ordenActualizar varchar(8)    
+   DECLARE @StockFinal REAL
+
+   SET @StockFinal=(SELECT StockFinal FROM [dbo].[Productos]WHERE [Producto_ID]=@Producto_ID)
+   
+   select @ordenActualizar=(select '0'+replicate('0',8-(len(isnull(cast(right(max(NroRegistro),8) as int),0)+1)+1))      
+  + cast(isnull(cast(right(max(NroRegistro),7)as int),0)+1 as char(8))from Movimiento_Almacen      
+  where TipoMovimiento='12'    
+  and idproducto=@Producto_ID     
+  )      
+    
+  IF(@Diferencia<>0)    
+   BEGIN    
+      
+  INSERT INTO [Movimiento_Almacen]
+	 ([idproducto],[FechaMovimiento],[TipoMovimiento],[Proveedor_Cliente],[CantIngreso],[PrecioCompra],[CantSalida],
+	  [PrecioVenta],[Saldo],[NroRegistro],[CodEmp],[CodSede],[Hora],[OrdenMov],[CodResp])
+	 VALUES( @Producto_ID,@FechaInv,12,'Actualizacion de Stock',@StockFinal,@PrecioCosto,0,@PrecioCosto,@StockFinal,    
+			 @ordenActualizar,@CodEmpresa,'01',@Hora,'',@Personal_ID)      
+     END
+     
+ COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+
+        DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
+        RAISERROR(@ErrorMessage, 16, 1);
+    END CATCH     
+ END
+
+GO
+
 --SP_DEPENDS Inventario
 --GO
 

@@ -71,7 +71,7 @@ public class ConsultasVentasBean implements Serializable {
         COBRANZAS("Historial de cobranzas a clientes",
                 new String[]{"Fecha", "Cuenta", "Pago", "Documento", "Cliente", "Venta", "Deuda", "Cobrado", "Saldo", "Usuario", "Estado"},
                 d -> new String[]{f(d.getFecha()), s(d.getCuenta()), s(d.getPago()), s(d.getDocumento()), s(d.getCliente()),
-                    m(d.getVenta()), m(d.getDeuda()), m(d.getCobrado()), m(d.getSaldo()), s(d.getUsuario()), s(d.getEstado())},
+                    s(d.getComprobante()), m(d.getDeuda()), m(d.getCobrado()), m(d.getSaldo()), s(d.getUsuario()), s(d.getEstado())},
                 ConsultasVentasDTO::getCobrado, "Total cobrado"),
         PAGOS("Historial de pagos a proveedores",
                 new String[]{"Fecha", "Cuenta", "Pago", "RUC", "Proveedor", "Documento", "Deuda", "Pagado", "Saldo", "Usuario", "Estado"},
@@ -204,6 +204,22 @@ public class ConsultasVentasBean implements Serializable {
         try { consulta = Consulta.valueOf(codigo); } catch (RuntimeException ex) { consulta = Consulta.VENTAS_DIAS; }
     }
     public String getTituloConsulta() { return consulta.etiqueta; }
+
+    /**
+     * Reporte PDF de la consulta elegida, con el mismo rango y búsqueda (null si la consulta no tiene reporte):
+     * Ventas por días -> ReporteVentasIngresosServlet; Historial de cobranzas -> ReporteCobranzasServlet.
+     */
+    public String getUrlReporte() {
+        String ruta = switch (consulta) {
+            case VENTAS_DIAS -> "/reportes/ventas-ingresos.pdf";
+            case COBRANZAS -> "/reportes/cuentas-cobrar.pdf";
+            default -> null;
+        };
+        if (ruta == null || desde == null || hasta == null) return null;
+        return FacesContext.getCurrentInstance().getExternalContext().getRequestContextPath() + ruta
+                + "?desde=" + desde + "&hasta=" + hasta + "&filtro="
+                + java.net.URLEncoder.encode(filtro == null ? "" : filtro.trim(), java.nio.charset.StandardCharsets.UTF_8);
+    }
 
     public LocalDate getDesde() { return desde; }
     public void setDesde(LocalDate desde) { this.desde = desde; }

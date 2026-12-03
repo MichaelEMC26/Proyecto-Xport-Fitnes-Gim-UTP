@@ -36,12 +36,13 @@ public class CatalogoDTO implements java.io.Serializable {
  private String Categoria;
  private String Marca;
  private double StockMinimo;   
+ private int UsuarioMod;
 
  public CatalogoDTO(){
      
  }
  
- public CatalogoDTO(String Producto_ID,String NombreProducto,String EstadoProducto,int Categoria_ID,int MarcaProducto_ID,String Descripcion,String UnidadMedida,double StockFinal,double PrecioCosto,double PrecioVenta,double PrecioLimite,double MargenUtil,double Peso,String Imagen,String CodigoBarra,String CodEmp, String TipoProd,String TipoBien_ID, String DescripcionTipo, String EstadoTipo, double StockMinimo)
+ public CatalogoDTO(String Producto_ID,String NombreProducto,String EstadoProducto,int Categoria_ID,int MarcaProducto_ID,String Descripcion,String UnidadMedida,double StockFinal,double PrecioCosto,double PrecioVenta,double PrecioLimite,double MargenUtil,double Peso,String Imagen,String CodigoBarra,String CodEmp, String TipoProd,String TipoBien_ID, String DescripcionTipo, String EstadoTipo, double StockMinimo, int UsuarioMod)
  {
      this.Producto_ID = Producto_ID;
      this.NombreProducto = NombreProducto;
@@ -65,6 +66,7 @@ public class CatalogoDTO implements java.io.Serializable {
      this.DescripcionTipo = DescripcionTipo;
      this.EstadoTipo = EstadoTipo;
      this.StockMinimo = StockMinimo;
+     this.UsuarioMod = UsuarioMod;
  }
  
      public String getProducto_ID(){ return Producto_ID;}
@@ -142,6 +144,8 @@ public class CatalogoDTO implements java.io.Serializable {
     public double getStockMinimo(){ return StockMinimo;}
     public void setStockMinimo(double StockMinimo){ this.StockMinimo = StockMinimo;}
 
+    public int getUsuarioMod(){return UsuarioMod;}
+    public void setUsuarioMod(int UsuarioMod){this.UsuarioMod = UsuarioMod;}
     /**
      * Nivel de stock para los colores de las páginas:
      * "agotado" (StockFinal &lt;= 0), "bajo" (StockFinal &lt;= StockMinimo) o "disponible".

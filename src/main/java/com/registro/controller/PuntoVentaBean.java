@@ -75,6 +75,14 @@ public class PuntoVentaBean implements Serializable {
     /** JSON de la suscripción para la página ("" si no se abrió ninguna) y aviso si no se pudo cargar. */
     private String suscripcionJson = "";
     private String avisoSuscripcion = "";
+    /**
+     * Días de tolerancia de pago del plan de la suscripción que se cobra (PuntoVentaFACADE.
+     * ListaTiempoToleranciaXCodMembresiaF). Si la membresía se vende al crédito, el vencimiento es
+     * la fecha de la venta + estos días y no se puede cambiar. -1 = no se está cobrando una suscripción.
+     */
+    private int toleranciaPago = -1;
+    /** La venta que se está grabando incluye la línea de una suscripción (se fija en grabar()). */
+    private boolean ventaConMembresia;
 
     /** JSON que envía la página (venta, o {pedidoId} para cargar / eliminar). */
     private String datos;
@@ -116,6 +124,7 @@ public class PuntoVentaBean implements Serializable {
         try {
             MembresiaDTO s = suscripcionPendiente(nro);
             Map<String, String> c = datosSocio(s);
+            toleranciaPago = toleranciaDe(s.getCodigoM());
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("nro", limpio(s.getNroSuscripcion_id()));
             m.put("productoId", limpio(s.getCodigoM()));
@@ -126,12 +135,22 @@ public class PuntoVentaBean implements Serializable {
             m.put("telefono", c.get("telefono"));
             m.put("email", c.get("email"));
             m.put("direccion", c.get("direccion"));
+            m.put("toleranciaPago", toleranciaPago);
             suscripcionJson = JSON.writeValueAsString(m);
         } catch (IllegalArgumentException ex) {
             avisoSuscripcion = ex.getMessage();
         } catch (Exception ex) {
             avisoSuscripcion = "No se pudo cargar la suscripción N° " + nro + ": " + ex.getMessage();
         }
+    }
+
+    /** Tolerancia mínima del crédito de membresías cuando el plan tiene 0 (o no se pudo consultar). */
+    private static final int TOLERANCIA_MINIMA = 1;
+
+    /** Membresia.ToleranciaPago del plan; si es 0, sin dato o no se pudo consultar, 1 día. */
+    private int toleranciaDe(String codigoM) {
+        PuntoVentaDTO t = facade().ListaTiempoToleranciaXCodMembresiaF(limpio(codigoM));
+        return Math.max(TOLERANCIA_MINIMA, t == null ? 0 : t.getToleranciaPago());
     }
 
     /**
@@ -274,6 +293,7 @@ public class PuntoVentaBean implements Serializable {
 
             PuntoVentaDTO cab = armarCabecera(v);
             List<PuntoVentaDTO> detalles = armarDetalle(v, reservado, cab);
+            ventaConMembresia = detalles.stream().anyMatch(PuntoVentaDAO::esDetalleSuscripcion);
             List<PuntoVentaDTO> pagos = armarPagos(v, cab);
 
             PuntoVentaDTO hecho;
@@ -285,7 +305,7 @@ public class PuntoVentaBean implements Serializable {
             }
 
             boolean conMembresia = detalles.stream().anyMatch(PuntoVentaDAO::esDetalleSuscripcion);
-            if (conMembresia) suscripcionCobro = null;     // ya cobrada: no se reutiliza
+            if (conMembresia) { suscripcionCobro = null; toleranciaPago = -1; }     // ya cobrada: no se reutiliza
             Map<String, Object> r = ok((modificar ? "Se hicieron los cambios de la venta N° " : "Se grabó la venta N° ")
                     + hecho.getPedido_ID() + " (" + documento(hecho) + ")."
                     + (conMembresia ? " La membresía quedó pagada (Efectiva)." : ""));
@@ -456,6 +476,8 @@ public class PuntoVentaBean implements Serializable {
             }
             d.setCantidad(d.getCantidad() + cant);
             d.setImporte(redondear(d.getPrecioUnitario() * d.getCantidad()));
+            // TipoDocumento, CodEmp, FechaTurno, Turno, RazonSocial y CodResp no se copian al detalle:
+            // PuntoVentaDAO.Insert_Detalle_Ventas los toma de la cabecera (cab).
         }
         if (filas.isEmpty()) throw new IllegalArgumentException("No ha ingresado productos; imposible grabar la venta.");
 
@@ -484,6 +506,7 @@ public class PuntoVentaBean implements Serializable {
         List<PuntoVentaDTO> pagos = new ArrayList<>();
         double pagado = 0;
         double credito = 0;
+        List<PuntoVentaDTO> filasCredito = new ArrayList<>();
         boolean soloEfectivo = true;
         PuntoVentaDTO mayor = null;
         for (JsonNode d : pago.path("detalle")) {
@@ -518,11 +541,35 @@ public class PuntoVentaBean implements Serializable {
                 p.setMontoInc(monto);
                 p.setIDBanco("0");
             }
-            if ("credito".equals(tipo)) credito += monto;
+            if ("credito".equals(tipo)) { credito += monto; filasCredito.add(p); }
             if (!"efectivo".equals(tipo)) soloEfectivo = false;
             if (mayor == null || monto > mayor.getMontoParcial()) mayor = p;
             pagado += monto;
             pagos.add(p);
+        }
+        // Pago mixto con "Crédito/Deuda" (frm_Busqueda_FormaPago.RegistrarSaldoACredito): la parte a crédito es
+        // SOLO la diferencia entre el total y lo pagado con las demás formas (efectivo, virtual, depósito,
+        // tarjeta...). Esa diferencia es la que va a Cuentas por Cobrar.
+        if (credito > 0) {
+            double otros = redondear(pagado - credito);
+            double saldo = redondear(Math.max(0, total - otros));
+            if (Math.abs(saldo - credito) > 0.009) {
+                PuntoVentaDTO filaCredito = filasCredito.isEmpty() ? null : filasCredito.get(filasCredito.size() - 1);
+                if (filaCredito != null) {
+                    double resto = redondear(saldo - (credito - filaCredito.getMontoParcial()));
+                    if (resto <= 0) pagos.remove(filaCredito);
+                    else {
+                        filaCredito.setMontoParcial(resto);
+                        filaCredito.setMontoInc(resto);
+                        filaCredito.setMontoReal(resto);
+                    }
+                }
+                pagado = redondear(otros + saldo);
+                credito = saldo;
+                if (mayor != null && !pagos.contains(mayor)) {
+                    mayor = pagos.stream().max(java.util.Comparator.comparingDouble(PuntoVentaDTO::getMontoParcial)).orElse(null);
+                }
+            }
         }
         if (pagos.isEmpty()) throw new IllegalArgumentException("No se registró la forma de pago; la venta no se grabó.");
         if (redondear(pagado) < total - 0.009) {
@@ -538,10 +585,17 @@ public class PuntoVentaBean implements Serializable {
                 throw new IllegalArgumentException("Para vender al crédito indique el DNI del cliente (pestaña Cliente).");
             }
             LocalDate venc;
-            try {
-                venc = LocalDate.parse(texto(pago, "fechaVencimiento"));
-            } catch (RuntimeException ex) {
-                throw new IllegalArgumentException("Indique la fecha de vencimiento del crédito.");
+            if (ventaConMembresia && suscripcionCobro != null) {
+                // Control estricto del crédito de membresías: vence según la tolerancia del plan,
+                // sin importar la fecha que llegue del navegador.
+                if (toleranciaPago < 0) toleranciaPago = toleranciaDe(suscripcionCobro.getCodigoM());
+                venc = cab.getFecha_Pedido().plusDays(toleranciaPago);
+            } else {
+                try {
+                    venc = LocalDate.parse(texto(pago, "fechaVencimiento"));
+                } catch (RuntimeException ex) {
+                    throw new IllegalArgumentException("Indique la fecha de vencimiento del crédito.");
+                }
             }
             if (venc.isBefore(cab.getFecha_Pedido())) {
                 throw new IllegalArgumentException("La fecha de vencimiento no puede ser menor a la fecha de emisión.");

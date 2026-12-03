@@ -19,7 +19,7 @@
     <ui:define name="title">Suscripción de Membresía | Xport Fitness Gym</ui:define>
     <ui:define name="styles">
 <!-- ?v= obliga al navegador a descargar la versión nueva (subir el número al cambiar el CSS) -->
-<link rel="stylesheet" href="#{request.contextPath}/css/membresias.css?v=20261119-4" />
+<link rel="stylesheet" href="#{request.contextPath}/css/membresias.css?v=20261201-1" />
     </ui:define>
     <ui:define name="content">
 <main class="main-content">
@@ -73,7 +73,7 @@
                         <div class="tabla-asistencias-scroll">
                             <table class="tabla-asistencias tabla-planes">
                                 <thead>
-                                    <tr><th>Código</th><th>Denominación</th><th>Días</th><th>Semanas</th><th>Meses</th><th>Años</th><th>Días límite</th><th>Tarifa</th><th>Frecuencia</th><th>Estado</th><th></th></tr>
+                                    <tr><th>Código</th><th>Denominación</th><th>Días</th><th>Semanas</th><th>Meses</th><th>Años</th><th>Días límite</th><th>Tolerancia pago</th><th>Tarifa</th><th>Frecuencia</th><th>Estado</th><th></th></tr>
                                 </thead>
                                 <tbody>
                                     <ui:repeat value="#{suscripcionMembresiaBean.planes}" var="p">
@@ -85,6 +85,7 @@
                                             <td>#{p.duracionMeses}</td>
                                             <td>#{p.duracionAnios}</td>
                                             <td>#{p.diasLimite}</td>
+                                            <td>#{p.toleranciaPago}</td>
                                             <td>
                                                 <h:outputText value="#{p.tarifa}">
                                                     <f:convertNumber pattern="#,##0.00" locale="en_US" />
@@ -119,6 +120,11 @@
                         <div class="campo">
                             <label for="diasLimite"><i class="fa-solid fa-calendar-days"></i> Días límite</label>
                             <input type="text" id="diasLimite" readonly="readonly" value="#{suscripcionMembresiaBean.suscripcion.diasLimite}" />
+                        </div>
+                        <!-- Membresia.ToleranciaPago: días de plazo del crédito al cobrar la membresía -->
+                        <div class="campo">
+                            <label for="toleranciaPago"><i class="fa-solid fa-hand-holding-dollar"></i> Tolerancia pago (días)</label>
+                            <input type="text" id="toleranciaPago" readonly="readonly" value="#{suscripcionMembresiaBean.suscripcion.toleranciaPago}" />
                         </div>
                         <div class="campo">
                             <label for="tarifa"><i class="fa-solid fa-dollar-sign"></i> Tarifa</label>

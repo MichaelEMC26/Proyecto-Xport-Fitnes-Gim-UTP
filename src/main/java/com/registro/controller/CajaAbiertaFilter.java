@@ -1,5 +1,6 @@
 package com.registro.controller;
 
+import com.registro.dto.CajaDTO;
 import com.registro.dto.UsuarioDTO;
 import com.registro.facade.CajaFACADE;
 import com.registro.facade.MembresiaFACADE;
@@ -23,6 +24,8 @@ import java.util.Set;
  * frm_Menu.AbrirConCaja de SisdataGimnasio: si no hay turno abierto (sp_ListaTurnoAbierto con la
  * fecha de hoy) se va a la Apertura de Caja y, al aperturar, se continúa al proceso pedido.
  * Solo se revisa al abrir la página (GET), no en los envíos del formulario.
+ * Si la caja abierta es de un día anterior, primero se pide el Cierre de Caja
+ * (RegistrarCierreCaja.xhtml?aviso=turno-anterior&destino=...); al cerrarla se ofrece aperturar la de hoy.
  * Registrar Asistencia además exige que exista al menos una suscripción de membresía registrada;
  * si no hay ninguna, se vuelve al Dashboard con un aviso (no se llega a pedir la caja).
  */
@@ -55,14 +58,35 @@ public class CajaAbiertaFilter implements Filter {
             return;
         }
 
+        String destino = req.getServletPath() + (req.getQueryString() == null ? "" : "?" + req.getQueryString());
+
+        // Turno de caja abierto de un día anterior: primero hay que cerrarlo (Cierre de Caja), luego
+        // se apertura la caja de hoy y se continúa al proceso pedido.
+        if (hayTurnoDiaAnterior(codEmp)) {
+            res.sendRedirect(req.getContextPath() + "/RegistrarCierreCaja.xhtml?aviso=turno-anterior&destino="
+                    + URLEncoder.encode(destino, StandardCharsets.UTF_8));
+            return;
+        }
+
         if (hayTurnoAbierto(codEmp)) {
             chain.doFilter(request, response);
             return;
         }
 
-        String destino = req.getServletPath() + (req.getQueryString() == null ? "" : "?" + req.getQueryString());
         res.sendRedirect(req.getContextPath() + "/AperturaCaja.xhtml?destino="
                 + URLEncoder.encode(destino, StandardCharsets.UTF_8));
+    }
+
+    /** Hay una caja abierta (EstadoCaja = 'A') cuya fecha de turno es anterior a hoy. */
+    static boolean hayTurnoDiaAnterior(String codEmp) {
+        try {
+            CajaDTO abierta = new CajaFACADE().CajaAbiertaF(codEmp);
+            return abierta != null && abierta.getFechaTurno() != null
+                    && abierta.getFechaTurno().toLocalDate().isBefore(LocalDate.now());
+        } catch (RuntimeException ex) {
+            ex.printStackTrace();
+            return false;   // si falla la consulta no se bloquea el sistema
+        }
     }
 
     static final String PAGINA_ASISTENCIA = "/RegistrarAsistencia.xhtml";

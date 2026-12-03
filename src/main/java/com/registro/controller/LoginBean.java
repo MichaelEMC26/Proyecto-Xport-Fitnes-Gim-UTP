@@ -1,7 +1,9 @@
 package com.registro.controller;
 
+import com.registro.dto.AlmacenDTO;
 import com.registro.dto.NegocioDTO;
 import com.registro.dto.UsuarioDTO;
+import com.registro.facade.AlmacenFACADE;
 import com.registro.facade.NegocioFACADE;
 import com.registro.facade.UsuarioFACADE;
 import jakarta.annotation.PostConstruct;
@@ -11,6 +13,7 @@ import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
 import jakarta.inject.Named;
 import java.io.Serializable;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -60,7 +63,29 @@ public class LoginBean implements Serializable {
         session.put("rol", rol);
         session.put("area", dto.getArea() == null ? "" : dto.getArea().trim());
         session.put("esAdmin", tieneAccesoTotal(dto));
+        GeneraMovimientoDiaStockB(dto);
         return "/dashboard.xhtml?faces-redirect=true";
+    }
+
+    /**
+     * Al iniciar sesión genera el movimiento de stock del día (sp_GeneraMovimientoDiaStock) para la
+     * empresa del usuario. El procedimiento no duplica: si el movimiento de hoy ya existe, no hace nada.
+     * Si falla, el usuario igual entra; el error queda en el log de Tomcat.
+     */
+    private void GeneraMovimientoDiaStockB(UsuarioDTO usuario) {
+        String codEmp = usuario.getCodEmp() == null || usuario.getCodEmp().isBlank()
+                ? "01" : usuario.getCodEmp().trim();
+        try {
+            AlmacenDTO almacen = new AlmacenDTO();
+            almacen.setCodEmp(codEmp);
+            almacen.setFechaMovimiento(LocalDate.now().atStartOfDay());
+            if (!new AlmacenFACADE().GeneraMovimientoDiaStockF(almacen)) {
+                System.err.println("[LoginBean] sp_GeneraMovimientoDiaStock no se completó para CodEmp " + codEmp);
+            }
+        } catch (RuntimeException ex) {
+            System.err.println("[LoginBean] Error al generar el movimiento de stock del día: " + ex.getMessage());
+            ex.printStackTrace();
+        }
     }
 
     /**

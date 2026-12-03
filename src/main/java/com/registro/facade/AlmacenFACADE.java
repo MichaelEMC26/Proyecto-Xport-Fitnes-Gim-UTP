@@ -52,4 +52,37 @@ public class AlmacenFACADE {
     {
         return dao.EliminaInventario(almacen);
     }
+
+    /** sp_Update_Stock_ArticulosXAlmacenes: deja el stock contado (CodAlmacen, CodProd, StockReal) de un artículo. */
+    public boolean Update_Stock_ArticulosXAlmacenesF(AlmacenDTO almacen)
+    {
+        return dao.Update_Stock_ArticulosXAlmacenes(almacen);
+    }
+
+    /** sp_InsertaInventarioInconsistenciaStock: registra StockSistema / StockReal / Diferencia de un artículo. */
+    public boolean InsertaInventarioInconsistenciaStockF(AlmacenDTO almacen)
+    {
+        return dao.InsertaInventarioInconsistenciaStock(almacen);
+    }
+
+    /**
+     * Actualizar [F4] de ActualizarStockInventario: Update_Stock_ArticulosXAlmacenes + InsertaInventarioInconsistenciaStock
+     * de todos los artículos en una sola transacción. Devuelve null si se grabó o el mensaje de error.
+     */
+    public String ActualizarStockInventarioF(List<AlmacenDTO> articulos)
+    {
+        return dao.ActualizarStockInventario(articulos);
+    }
+
+    /** Almacén principal de la empresa (sp_AlmacenPrincipalXEmpresa). */
+    public int AlmacenPrincipalF(String CodEmp)
+    {
+        return dao.AlmacenPrincipal(CodEmp);
+    }
+
+    /** sp_ListaInventarioInconsistenciaStock: reporte de inconsistencias de la fecha. */
+    public List<AlmacenDTO> ListaInventarioAjustesStockF(String CodEmp, LocalDateTime FechaInv)
+    {
+        return dao.ListaInventarioAjustesStock(CodEmp, FechaInv);
+    }
 }

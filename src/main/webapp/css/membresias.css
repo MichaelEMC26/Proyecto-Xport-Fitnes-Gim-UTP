@@ -86,7 +86,7 @@ html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;backgr
 .tabla-planes tbody tr{cursor:pointer}
 .tabla-planes tbody tr:hover td{background:#EFF5FF}
 .tabla-planes tbody tr.seleccionado td{background:#DDEAFF;font-weight:700}
-.fila-membresia{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
+.fila-membresia{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
 .campo-compuesto{display:flex;gap:8px;min-width:0}
 .campo-compuesto .input-codigo{flex:0 0 78px;text-align:center}
 .fila-socio{grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);align-items:end}

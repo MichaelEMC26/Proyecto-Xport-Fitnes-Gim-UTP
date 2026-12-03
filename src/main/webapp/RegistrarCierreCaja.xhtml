@@ -14,7 +14,7 @@
     <ui:param name="menuSubmenu" value="caja" />
     <ui:define name="title">Cierre de Caja | Xport Fitness Gym</ui:define>
     <ui:define name="styles">
-        <link rel="stylesheet" href="#{request.contextPath}/css/caja.css?v=1" />
+        <link rel="stylesheet" href="#{request.contextPath}/css/caja.css?v=2" />
     </ui:define>
     <ui:define name="content">
         <main class="cj-main">
@@ -28,6 +28,17 @@
                 <h:messages globalOnly="true" layout="list" styleClass="cj-mensajes"
                             infoClass="cj-aviso cj-aviso-info" warnClass="cj-aviso cj-aviso-warn"
                             errorClass="cj-aviso cj-aviso-error" />
+
+                <!-- Se llegó aquí porque había un turno abierto de un día anterior (CajaAbiertaFilter):
+                     ya cerrado, se continúa aperturando la caja de hoy y luego al proceso pedido. -->
+                <h:panelGroup layout="block" styleClass="cj-aviso cj-aviso-info cj-continuar"
+                              rendered="#{cierreCajaBean.cerrado and cierreCajaBean.conDestino}">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span>Turno anterior cerrado. Ahora aperture la caja de hoy para ingresar a #{cierreCajaBean.nombreDestino}.</span>
+                    <h:outputLink value="#{cierreCajaBean.urlContinuar}" styleClass="cj-continuar-btn">
+                        <i class="fa-solid fa-lock-open"></i> Aperturar caja de hoy
+                    </h:outputLink>
+                </h:panelGroup>
 
                 <div class="cj-grid">
                     <!-- ============ COLUMNA PRINCIPAL ============ -->
@@ -118,6 +129,47 @@
                                             </h:selectBooleanCheckbox> Depósito
                                         </label>
                                         <div class="cj-valor cj-valor-resta"><h:outputText value="#{cierreCajaBean.ventaDeposito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></div>
+                                    </div>
+                                    <!-- Campos nuevos de AperturaCierreCaja (CajaDAO.MontosComplementariosXTurno) -->
+                                    <div class="cj-fila">
+                                        <label class="cj-check">
+                                            <h:selectBooleanCheckbox value="#{cierreCajaBean.chkVirtual}" disabled="#{not cierreCajaBean.hayCaja or cierreCajaBean.cerrado}">
+                                                <f:ajax listener="#{cierreCajaBean.cambioVirtual}" render="@form" />
+                                            </h:selectBooleanCheckbox> Pago virtual
+                                        </label>
+                                        <div class="cj-valor"><h:outputText value="#{cierreCajaBean.pagoVirtual}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></div>
+                                    </div>
+                                    <div class="cj-fila">
+                                        <label class="cj-check">
+                                            <h:selectBooleanCheckbox value="#{cierreCajaBean.chkTarjeta}" disabled="#{not cierreCajaBean.hayCaja or cierreCajaBean.cerrado}">
+                                                <f:ajax listener="#{cierreCajaBean.cambioTarjeta}" render="@form" />
+                                            </h:selectBooleanCheckbox> Tarjeta
+                                        </label>
+                                        <div class="cj-valor"><h:outputText value="#{cierreCajaBean.ventaTarjeta}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></div>
+                                    </div>
+                                    <div class="cj-fila">
+                                        <label class="cj-check">
+                                            <h:selectBooleanCheckbox value="#{cierreCajaBean.chkTarjetaCom}" disabled="#{not cierreCajaBean.hayCaja or cierreCajaBean.cerrado}">
+                                                <f:ajax listener="#{cierreCajaBean.cambioTarjetaCom}" render="@form" />
+                                            </h:selectBooleanCheckbox> Tarjeta con comisión
+                                        </label>
+                                        <div class="cj-valor"><h:outputText value="#{cierreCajaBean.ventaTarjetaCom}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></div>
+                                    </div>
+                                    <div class="cj-fila">
+                                        <label class="cj-check">
+                                            <h:selectBooleanCheckbox value="#{cierreCajaBean.chkNotaCred}" disabled="#{not cierreCajaBean.hayCaja or cierreCajaBean.cerrado}">
+                                                <f:ajax listener="#{cierreCajaBean.cambioNotaCred}" render="@form" />
+                                            </h:selectBooleanCheckbox> Nota de crédito
+                                        </label>
+                                        <div class="cj-valor"><h:outputText value="#{cierreCajaBean.ventaNotaCred}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></div>
+                                    </div>
+                                    <div class="cj-fila">
+                                        <label class="cj-check">
+                                            <h:selectBooleanCheckbox value="#{cierreCajaBean.chkAnulada}" disabled="#{not cierreCajaBean.hayCaja or cierreCajaBean.cerrado}">
+                                                <f:ajax listener="#{cierreCajaBean.cambioAnulada}" render="@form" />
+                                            </h:selectBooleanCheckbox> Anuladas (#{cierreCajaBean.totDctosAnul} doc.)
+                                        </label>
+                                        <div class="cj-valor cj-valor-resta"><h:outputText value="#{cierreCajaBean.ventaAnulada}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></div>
                                     </div>
                                 </div>
                             </section>
@@ -241,6 +293,14 @@
                                     <tr><td>&#160;&#160;Depósito</td><td><h:outputText value="#{cierreCajaBean.ticket.ventaDeposito}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
                                     <tr><td>Cobranza</td><td><h:outputText value="#{cierreCajaBean.ticket.totalPagos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
                                     <tr><td>Gastos</td><td><h:outputText value="#{cierreCajaBean.ticket.totalGastos}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
+                                </table>
+                                <hr />
+                                <table>
+                                    <tr><td>Pago virtual</td><td><h:outputText value="#{cierreCajaBean.ticket.pagoVirtual}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
+                                    <tr><td>Tarjeta</td><td><h:outputText value="#{cierreCajaBean.ticket.ventaTarjeta}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
+                                    <tr><td>&#160;&#160;Con comisión</td><td><h:outputText value="#{cierreCajaBean.ticket.ventaTarjetaCom}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
+                                    <tr><td>Nota de crédito</td><td><h:outputText value="#{cierreCajaBean.ticket.ventaNotaCred}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
+                                    <tr><td>Anuladas (#{cierreCajaBean.ticket.totDctosAnul})</td><td><h:outputText value="#{cierreCajaBean.ticket.ventaAnulada}"><f:convertNumber pattern="#,##0.00" locale="en_US" /></h:outputText></td></tr>
                                 </table>
                                 <hr />
                                 <table>

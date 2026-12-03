@@ -488,168 +488,204 @@ BEGIN
 END
 
 GO
-CREATE PROCEDURE [dbo].[sp_Insert_Detalle_Ventas]      
- @NroPedido char(10),      
- @Venta_ID char(8),      
- @Producto_ID char(6),      
- @Descripcion varchar(100),      
- @PrecioCosto money,     
- @PrecioUnitario money,      
- @Cantidad real,      
- @Importe money,      
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_Insert_Detalle_Ventas')
+BEGIN
+DROP PROC sp_Insert_Detalle_Ventas
+   END
+GO
+CREATE PROCEDURE [dbo].[sp_Insert_Detalle_Ventas]  
+ @NroPedido char(10),  
+ @Venta_ID char(8),  
+ @Producto_ID char(6),  
+ @Descripcion varchar(100),  
+ @PrecioCosto money,  
+ @PrecioUnitario money,  
+ @Cantidad real,  
+ @Importe money,  
  @TipoDocumento varchar(30),  
  @CodEmp varchar(2),  
  @FechaTurno datetime,  
- @Turno varchar(2)  
-AS      
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON; -- Cancela automáticamente todo si hay un error de llaves o tipos de datos
+ @Turno varchar(2),
+ @NomCliente varchar(100),
+ @Codresp INT
 
-    BEGIN TRY
-        BEGIN TRANSACTION;
+AS  
+SET NOCOUNT ON  
+SET XACT_ABORT ON  
+  
+DECLARE @CantAnterior real = 0  
+DECLARE @StockActual DECIMAL(7,2);
+DECLARE @Diferencia real  
+DECLARE @Hora AS VARCHAR(10)
 
-        DECLARE @UDECIMAL REAL;      
-        DECLARE @PVentaSalida money;      
-        DECLARE @Saldo real;      
-        DECLARE @SaldoAlmacen real;      
-        DECLARE @SaldoTienda real;      
-        DECLARE @AfectoIGV varchar(2);      
-        DECLARE @ValIgv decimal(10,2);   
+SET @Hora=(SELECT CONVERT(CHAR(10),(SELECT GETDATE()),108))  
 
-        -- Obtención de configuraciones del sistema
-        SELECT @AfectoIGV = [FlagAfectoIgv] FROM [dbo].[ConfiguracionesSistema];
-        SELECT @ValIgv = ValorIGV FROM [ParametrosEmpresa];
+BEGIN TRANSACTION  
+  
+ IF EXISTS(SELECT 1 FROM dbo.Cabecera_Ventas WHERE Pedido_ID=@NroPedido)  
+ BEGIN  
+  
+  SET @StockActual=(SELECT [StockFinal]FROM [dbo].[Productos] WHERE CodEmp=@CodEmp AND Producto_ID=@Producto_ID)
 
-        -- Validamos que la cabecera exista de verdad
-        IF EXISTS (SELECT 1 FROM dbo.Cabecera_Ventas WHERE Pedido_ID = @NroPedido)      
-        BEGIN      
-      
-            -- 1. Gestión en Detalle_Ventas (General)
-            IF NOT EXISTS (SELECT 1 FROM Detalle_Ventas WHERE Producto_ID = @Producto_ID AND Pedido_ID = @NroPedido)      
-            BEGIN      
-                INSERT INTO Detalle_Ventas([Pedido_ID], [Producto_ID], [Descripcion], [PrecioCosto], [PrecioUnitario], [Cantidad], [Importe], [SubTotalD], [IgvD])       
-                VALUES (
-                    @NroPedido, 
-                    @Producto_ID, 
-                    @Descripcion, 
-                    @PrecioCosto, 
-                    @PrecioUnitario, 
-                    @Cantidad, 
-                    @Importe,
-                    (CASE @AfectoIGV WHEN 'S' THEN (@Importe / ((@ValIgv / 100) + 1)) ELSE @Importe END),
-                    (CASE @AfectoIGV WHEN 'S' THEN (@Importe - (@Importe / ((@ValIgv / 100) + 1))) ELSE 0 END)
-                );
-            END        
-            ELSE      
-            BEGIN      
-                UPDATE Detalle_Ventas       
-                SET Descripcion = @Descripcion,
-                    PrecioCosto = @PrecioCosto,
-                    PrecioUnitario = @PrecioUnitario,    
-                    Cantidad = @Cantidad,
-                    Importe = @Importe      
-                WHERE Pedido_ID = @NroPedido AND Producto_ID = @Producto_ID;      
-            END      
+  SET @CantAnterior=(SELECT ISNULL(Cantidad,0) FROM Detalle_Ventas WHERE Pedido_ID=@NroPedido AND Producto_ID=@Producto_ID)  
 
-            ---- Estandarizamos texto para evitar conflictos de intercalación (Case Sensitivity)
-            --SET @TipoDocumento = UPPER(TRIM(@TipoDocumento));
+  SET @Diferencia=(@Cantidad-@CantAnterior)
+  
+  
+  IF @@ROWCOUNT=0  
+  BEGIN  
+   SET @CantAnterior=0  
+   INSERT INTO Detalle_Ventas  
+     (Pedido_ID,Producto_ID,Descripcion,PrecioCosto,PrecioUnitario,Cantidad,Importe)  
+   VALUES(@NroPedido,@Producto_ID,@Descripcion,@PrecioCosto,@PrecioUnitario,@Cantidad,@Importe)  
+  END  
+  ELSE  
+   UPDATE Detalle_Ventas  
+   SET Descripcion=@Descripcion,PrecioCosto=@PrecioCosto,PrecioUnitario=@PrecioUnitario,  
+       Cantidad=@Cantidad,Importe=@Importe  
+   WHERE Pedido_ID=@NroPedido AND Producto_ID=@Producto_ID  
+  
+  IF @TipoDocumento='NOTA DE VENTA'  
+  BEGIN  
+   IF NOT EXISTS(SELECT 1 FROM Detalle_Nota_Venta WHERE Producto_ID=@Producto_ID AND Nota_Venta_ID=@Venta_ID)  
+    INSERT INTO dbo.Detalle_Nota_Venta  
+    VALUES(@Venta_ID,@Producto_ID,@Descripcion,@PrecioUnitario,@Cantidad,@Importe)  
+   ELSE  
+    UPDATE Detalle_Nota_Venta  
+    SET Descripcion=@Descripcion,PrecioUnitario=@PrecioUnitario,Cantidad=@Cantidad,Importe=@Importe  
+    WHERE Producto_ID=@Producto_ID AND Nota_Venta_ID=@Venta_ID  
+  END  
+  ELSE IF @TipoDocumento='BOLETA DE VENTA'  
+  BEGIN  
+   IF NOT EXISTS(SELECT 1 FROM Detalle_Boleta WHERE Producto_ID=@Producto_ID AND Boleta_ID=@Venta_ID)  
+    INSERT INTO dbo.Detalle_Boleta  
+    VALUES(@Venta_ID,@Producto_ID,@Descripcion,@PrecioUnitario,@Cantidad,@Importe)  
+   ELSE  
+    UPDATE Detalle_Boleta  
+    SET Descripcion=@Descripcion,PrecioUnitario=@PrecioUnitario,Cantidad=@Cantidad,Importe=@Importe  
+    WHERE Producto_ID=@Producto_ID AND Boleta_ID=@Venta_ID  
+  END  
+  ELSE IF @TipoDocumento='FACTURA'  
+  BEGIN  
+   IF NOT EXISTS(SELECT 1 FROM Detalle_Factura WHERE Producto_ID=@Producto_ID AND Factura_ID=@Venta_ID)  
+    INSERT INTO dbo.Detalle_Factura  
+    VALUES(@Venta_ID,@Producto_ID,@Descripcion,@PrecioUnitario,@Cantidad,@Importe)  
+   ELSE  
+    UPDATE Detalle_Factura  
+    SET Descripcion=@Descripcion,PrecioUnitario=@PrecioUnitario,Cantidad=@Cantidad,Importe=@Importe  
+    WHERE Producto_ID=@Producto_ID AND Factura_ID=@Venta_ID  
+  END  
+  
+  -- Solo se descuenta lo que cambio (al grabar por primera vez, la cantidad completa)  
 
-            -- 2. Gestión por Tipos de Comprobante específicos
-            IF @TipoDocumento = 'NOTA DE VENTA'      
-            BEGIN      
-                IF NOT EXISTS (SELECT 1 FROM Detalle_Nota_Venta WHERE Producto_ID = @Producto_ID AND Nota_Venta_ID = @Venta_ID)      
-                BEGIN      
-                    -- Se recomienda listar columnas en producción: INSERT INTO Detalle_Nota_Venta(Venta_ID, ...)
-                    INSERT INTO dbo.Detalle_Nota_Venta VALUES (@Venta_ID, @Producto_ID, @Descripcion, @PrecioUnitario, @Cantidad, @Importe);      
-                END      
-                ELSE      
-                BEGIN      
-                    UPDATE Detalle_Nota_Venta 
-                    SET Descripcion = @Descripcion,
-                        PrecioUnitario = @PrecioUnitario,      
-                        Cantidad = @Cantidad,
-                        Importe = @Importe      
-                    WHERE Producto_ID = @Producto_ID AND Nota_Venta_ID = @Venta_ID;      
-                END      
-            END      
-            ELSE IF @TipoDocumento = 'BOLETA DE VENTA'      
-            BEGIN      
-                IF NOT EXISTS (SELECT 1 FROM Detalle_Boleta WHERE Producto_ID = @Producto_ID AND Boleta_ID = @Venta_ID)      
-                BEGIN      
-                    INSERT INTO dbo.Detalle_Boleta VALUES (@Venta_ID, @Producto_ID, @Descripcion, @PrecioUnitario, @Cantidad, @Importe);      
-                END      
-                ELSE      
-                BEGIN      
-                    UPDATE Detalle_Boleta 
-                    SET Descripcion = @Descripcion,
-                        PrecioUnitario = @PrecioUnitario,      
-                        Cantidad = @Cantidad,
-                        Importe = @Importe      
-                    WHERE Producto_ID = @Producto_ID AND Boleta_ID = @Venta_ID;      
-                END      
-            END      
-            ELSE IF @TipoDocumento = 'FACTURA'      
-            BEGIN      
-                IF NOT EXISTS (SELECT 1 FROM Detalle_Factura WHERE Producto_ID = @Producto_ID AND Factura_ID = @Venta_ID)      
-                BEGIN      
-                    INSERT INTO dbo.Detalle_Factura VALUES (@Venta_ID, @Producto_ID, @Descripcion, @PrecioUnitario, @Cantidad, @Importe);      
-                END      
-                ELSE      
-                BEGIN      
-                    UPDATE Detalle_Factura 
-                    SET Descripcion = @Descripcion,
-                        PrecioUnitario = @PrecioUnitario,      
-                        Cantidad = @Cantidad,
-                        Importe = @Importe      
-                    WHERE Producto_ID = @Producto_ID AND Factura_ID = @Venta_ID;      
-                END      
-            END      
-         
-            -- 3. Actualización de Stock Maestro
-            UPDATE dbo.Productos 
-            SET StockFinal = (StockFinal - @Cantidad)    
-            WHERE Producto_ID = @Producto_ID;      
-    
-            ---- 4. Actualización del Almacén Temporal por Turno (Validación exacta por Producto)
-            --IF EXISTS (
-            --    SELECT 1 
-            --    FROM dbo.TempMovimientoDia_Almacen  
-            --    WHERE CodEmp = @CodEmp AND FechaMovimiento = @FechaTurno AND Turno = @Turno AND Producto_ID = @Producto_ID
-            --)  
-            --BEGIN  
-            --    UPDATE dbo.TempMovimientoDia_Almacen   
-            --    SET CantSalida = (CantSalida + @Cantidad),
-            --        SaldoFinal = (SaldoFinal - @Cantidad)  
-            --    WHERE CodEmp = @CodEmp  
-            --      AND FechaMovimiento = @FechaTurno  
-            --      AND Turno = @Turno  
-            --      AND Producto_ID = @Producto_ID;  
-            --END  
-      
-        END -- Fin del bloque IF Cabecera
+  SET @Diferencia=@Cantidad-@CantAnterior  
+  
+  IF @Diferencia<>0  
+  BEGIN  
+   UPDATE dbo.Productos SET StockFinal=(StockFinal-@Diferencia)  
+   WHERE Producto_ID=@Producto_ID  
+   
+   UPDATE Detalle_Almacenes SET Stock=(Stock-@Diferencia)   
+   WHERE idproducto=@Producto_ID 
 
-        COMMIT TRANSACTION;        
-        RETURN 0;
+     -- 7. Registrar SIEMPRE un nuevo movimiento en el Kardex con el nuevo saldo exacto
+   DECLARE @NuevoSaldo DECIMAL(7,2) = @StockActual - @Diferencia;
 
-    END TRY
-    BEGIN CATCH
-        -- Si cualquier query falla, la transacción se revierte al 100% protegiendo el stock
-        IF @@TRANCOUNT > 0
-            ROLLBACK TRANSACTION;      
+   --UPDATE dbo.TempMovimientoDia_Almacen  
+   --SET CantSalida=(CantSalida+@Diferencia),SaldoFinal=(SaldoFinal-@Diferencia)  
+   --WHERE CodEmp=@CodEmp  
+   --  AND FechaMovimiento=@FechaTurno  
+   --  AND Turno=@Turno  
+   --  AND Producto_ID=@Producto_ID  
+  END  
+  
+  IF @Diferencia <> 0
+        BEGIN
+            -- Salida por venta/consumo
+            INSERT INTO [Movimiento_Almacen]
+			 ([idproducto],[FechaMovimiento],[TipoMovimiento],[Proveedor_Cliente],[CantIngreso],[PrecioCompra],[CantSalida],
+			  [PrecioVenta],[Saldo],[NroRegistro],[CodEmp],[CodSede],[Hora],[OrdenMov],[CodResp])
+            VALUES (@Producto_ID, @FechaTurno, 1, @NomCliente, 0, @PrecioCosto, @Diferencia, @PrecioCosto, @NuevoSaldo, 
+			        @NroPedido, @codemp, '01', @Hora, '', @Codresp);
+        END
         
-        -- Propagamos el error para auditoría de desarrollo
-        DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
-        DECLARE @ErrorSeverity INT = ERROR_SEVERITY();
-        DECLARE @ErrorState INT = ERROR_STATE();
-        RAISERROR(@ErrorMessage, @ErrorSeverity, @ErrorState);
 
-        RETURN -1;
-    END CATCH
-END
-
+  IF NOT EXISTS(SELECT 1 FROM dbo.Productos WHERE Producto_ID=@Producto_ID)  
+  BEGIN  
+   UPDATE s SET s.Estado='Efectiva'  
+   FROM dbo.suscripciones_Membresia s  
+   WHERE s.NroSuscripcion_id=(  
+         SELECT TOP 1 o.NroSuscripcion_id  
+         FROM dbo.suscripciones_Membresia o  
+         INNER JOIN dbo.Cabecera_Ventas c ON c.Pedido_ID=@NroPedido AND c.Cliente_ID=o.cliente_id  
+         WHERE o.CodigoM=RTRIM(@Producto_ID)  
+           AND o.CodEmp=@CodEmp  
+           AND o.Condicion='ACTIVA'  
+           AND o.Estado='Pendiente'  
+         ORDER BY o.FechaInicio, o.NroSuscripcion_id)  
+  END  
+ END  
+  
+COMMIT TRANSACTION  
 
 GO
+
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_RevierteDetalleVenta')
+BEGIN
+DROP PROC sp_RevierteDetalleVenta
+   END
+GO
+CREATE OR ALTER PROCEDURE sp_RevierteDetalleVenta
+ @Pedido_ID char(10),
+ @Venta_ID char(8),
+ @TipoDocumento varchar(30),
+ @CodEmp varchar(2),
+ @FechaTurno datetime,
+ @Turno varchar(2),
+ @Productos varchar(max)
+AS
+SET NOCOUNT ON
+SET XACT_ABORT ON
+
+DECLARE @Quitar TABLE(Producto_ID char(6) PRIMARY KEY, Cantidad real)
+
+INSERT INTO @Quitar(Producto_ID,Cantidad)
+SELECT Producto_ID,ISNULL(Cantidad,0)
+FROM Detalle_Ventas
+WHERE Pedido_ID=@Pedido_ID
+  AND ','+ISNULL(@Productos,'')+',' NOT LIKE '%,'+RTRIM(Producto_ID)+',%'
+
+IF NOT EXISTS(SELECT 1 FROM @Quitar) RETURN 0
+
+BEGIN TRANSACTION
+
+ -- Devolver al stock
+ UPDATE p SET StockFinal=(p.StockFinal+q.Cantidad)
+ FROM dbo.Productos p JOIN @Quitar q ON q.Producto_ID=p.Producto_ID
+
+ --UPDATE t SET CantSalida=(t.CantSalida-q.Cantidad),SaldoFinal=(t.SaldoFinal+q.Cantidad)
+ --FROM dbo.TempMovimientoDia_Almacen t JOIN @Quitar q ON q.Producto_ID=t.Producto_ID
+ --WHERE t.CodEmp=@CodEmp AND t.FechaMovimiento=@FechaTurno AND t.Turno=@Turno
+
+ DELETE d FROM Detalle_Ventas d JOIN @Quitar q ON q.Producto_ID=d.Producto_ID
+ WHERE d.Pedido_ID=@Pedido_ID
+
+ IF @TipoDocumento='NOTA DE VENTA'
+  DELETE d FROM Detalle_Nota_Venta d JOIN @Quitar q ON q.Producto_ID=d.Producto_ID
+  WHERE d.Nota_Venta_ID=@Venta_ID
+ ELSE IF @TipoDocumento='BOLETA DE VENTA'
+  DELETE d FROM Detalle_Boleta d JOIN @Quitar q ON q.Producto_ID=d.Producto_ID
+  WHERE d.Boleta_ID=@Venta_ID
+ ELSE IF @TipoDocumento='FACTURA'
+  DELETE d FROM Detalle_Factura d JOIN @Quitar q ON q.Producto_ID=d.Producto_ID
+  WHERE d.Factura_ID=@Venta_ID
+
+COMMIT TRANSACTION
+RETURN 0
+
+GO
+
+* 
 CREATE proc  [dbo].[sp_InsertCont_CabCompVentas]-- '01','00005081','2026-03-06 00:00:00.000','70371456' ,0,0,0       
 @CodEmp varchar(2),        
 @Pedido_ID varchar(10),        
@@ -1051,6 +1087,19 @@ BEGIN
 END  
   
 GO
+* 
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE ='P'AND NAME = 'sp_ListaTiempoToleranciaXCodMembresia')
+BEGIN
+DROP PROC sp_ListaTiempoToleranciaXCodMembresia
+END
+GO
+CREATE proc sp_ListaTiempoToleranciaXCodMembresia
+@CodigoM varchar(4)
+as
+select ToleranciaPago=ISNULL(ToleranciaPago,0) from [dbo].[Membresia]WHERE CodigoM=@CodigoM
+
+GO
+* 
 --SP_HELPTEXT sp_Reporte_TicketNotaCredito
 --GO
 

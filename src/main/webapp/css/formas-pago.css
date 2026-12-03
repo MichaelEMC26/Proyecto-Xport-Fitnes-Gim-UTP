@@ -218,3 +218,31 @@
     #fpOverlay .fp-ilustracion img { width: 96px; height: 62px; }
     #fpOverlay .fp-btn { width: 100%; }
 }
+
+/* Vencimiento del crédito fijado por la tolerancia de pago de la membresía (no editable) */
+#fpFechaVenc.fp-bloqueado{background:#f1f5f9;color:#475569;cursor:not-allowed;pointer-events:none}
+
+/* ---------- Pestañas CONTADO / CRÉDITO (bordean la elección de la forma de pago) ---------- */
+#fpOverlay .fp-pestanas { display: flex; gap: 4px; margin-top: 14px; padding-left: 10px; }
+#fpOverlay .fp-pestana {
+    display: flex; align-items: center; gap: 8px; padding: 9px 18px; font: inherit; font-weight: 700;
+    border: 2px solid #cbd5e1; border-bottom: none; border-radius: 10px 10px 0 0;
+    background: #f1f5f9; color: #475569; cursor: pointer; position: relative; top: 2px;
+}
+#fpOverlay .fp-pestana small { font-weight: 500; font-size: 11px; opacity: .8; }
+#fpOverlay .fp-pestana:hover { background: #e8eefc; }
+#fpOverlay .fp-pestana.activo { background: #fff; color: #102653; border-color: #1e40af; z-index: 1; }
+#fpOverlay .fp-pestana#fpTabCredito.activo { color: #b45309; border-color: #b45309; }
+#fpOverlay .fp-pestana:disabled { opacity: .45; cursor: not-allowed; }
+#fpOverlay .fp-contenedor {
+    margin-top: 0; padding: 12px; border: 2px solid #1e40af; border-radius: 0 12px 12px 12px; background: #fff;
+}
+#fpOverlay .fp-contenedor[data-cond="credito"] { border-color: #b45309; }
+/* En CONTADO no se ofrece Crédito/Deuda en el menú; en CRÉDITO no se muestra el menú */
+#fpOverlay #fpMenu button[data-tipo="credito"] { display: none; }
+#fpOverlay .fp-contenedor[data-cond="credito"] .fp-menu { display: none; }
+#fpOverlay .fp-contenedor[data-cond="credito"] .fp-detalle { flex: 1; }
+#fpOverlay .fp-credito-resumen {
+    margin-bottom: 10px; padding: 10px 12px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 13px;
+}
+#fpOverlay .fp-credito-resumen b { font-weight: 800; }

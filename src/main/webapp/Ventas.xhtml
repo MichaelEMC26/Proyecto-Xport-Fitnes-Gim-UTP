@@ -32,6 +32,10 @@
             .ventas-buscar:hover { background: #174CC5; }
             .ventas-limpiar { background: #EDF1F7; color: #34435E; }
             .ventas-limpiar:hover { background: #DDE5F0; }
+            .ventas-reporte { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px;
+                padding: 11px 17px; border-radius: 8px; background: #102653; color: #FFFFFF; font-size: 12px; font-weight: 700;
+                text-decoration: none; white-space: nowrap; }
+            .ventas-reporte:hover { background: #1B3A7A; color: #FFFFFF; }
             .ventas-tabla { width: 100%; min-width: 850px; }
             .ventas-tabla td { white-space: nowrap; }
             .ventas-vacio { padding: 30px !important; text-align: center; color: #75829A !important; }
@@ -116,6 +120,11 @@
                     <h:commandLink id="btnLimpiar" action="#{b.limpiar}" immediate="true" styleClass="ventas-limpiar">
                         <i class="fa-solid fa-eraser"></i> Limpiar
                     </h:commandLink>
+                    <!-- Reporte PDF (JasperReports) de Ventas por días o Historial de cobranzas, con el rango y búsqueda consultados -->
+                    <h:outputLink id="btnReporteVentas" value="#{b.urlReporte}" target="_blank" styleClass="ventas-reporte"
+                                  rendered="#{not empty b.urlReporte}" title="Reporte PDF (otra pestaña)">
+                        <i class="fa-solid fa-file-pdf"></i> Reporte
+                    </h:outputLink>
                 </h:form>
 
                 <div class="tabla-scroll" data-paginar="registros">

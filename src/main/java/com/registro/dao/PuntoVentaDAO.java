@@ -1,6 +1,7 @@
 package com.registro.dao;
 
 import com.registro.config.ConexionBD;
+import com.registro.dto.ClienteDTO;
 import com.registro.dto.PuntoVentaDTO;
 import java.sql.CallableStatement;
 import java.sql.Connection;
@@ -605,9 +606,13 @@ public class PuntoVentaDAO {
         }
     }
 
-    /** Detalle de la venta, un producto por llamada (sp_Insert_Detalle_Ventas: también descuenta el stock). */
+    /**
+     * Detalle de la venta, un producto por llamada (sp_Insert_Detalle_Ventas: también descuenta el stock).
+     * 14 parámetros: los 12 del detalle + @RazonSocial (cliente) y @CodResp (usuario que vende), ambos de la
+     * cabecera, igual que TipoDocumento, CodEmp, FechaTurno y Turno.
+     */
     public void Insert_Detalle_Ventas(Connection cn, PuntoVentaDTO c, List<PuntoVentaDTO> detalles) throws SQLException {
-        try (CallableStatement cs = cn.prepareCall("{call sp_Insert_Detalle_Ventas(?,?,?,?,?,?,?,?,?,?,?,?)}")) {
+        try (CallableStatement cs = cn.prepareCall("{call sp_Insert_Detalle_Ventas(?,?,?,?,?,?,?,?,?,?,?,?,?,?)}")) {
             for (PuntoVentaDTO d : detalles) {
                 cs.setString(1, c.getPedido_ID());
                 cs.setString(2, c.getVenta_id());
@@ -621,6 +626,8 @@ public class PuntoVentaDAO {
                 cs.setString(10, c.getCodEmp());
                 cs.setTimestamp(11, ts(c.getFechaTurno()));
                 cs.setString(12, c.getTurno());
+                cs.setString(13, c.getRazonSocial());   // @RazonSocial: cliente de la venta (cabecera)
+                cs.setInt(14, c.getCodUser());          // @CodResp: usuario que registra la venta
                 cs.execute();
             }
         }
@@ -660,6 +667,52 @@ public class PuntoVentaDAO {
             cs.setTimestamp(15, ts(c.getFechaVenc()));    // @FechaVenc
             cs.setString(16, c.getCondCli());            // @CondCli
             cs.execute();
+        }
+    }
+
+    /**
+     * Pago mixto (igual que frm_Busqueda_FormaPago del WinForm): cada forma de pago elegida, también la
+     * parte a "Crédito/Deuda", se graba en la tabla temporal TempDetalleFormasPago con
+     * sp_InsertTempDetalleFormasPago. Luego sp_Insert_CabeceraVentas, en la MISMA transacción, pasa esas filas
+     * a DetalleFormasPago y vacía el temporal del pedido.
+     * Se llama con parámetros con nombre (EXEC ... @Param = ?) para no depender del orden del procedimiento.
+     */
+    public void InsertTempDetalleFormasPago(Connection cn, PuntoVentaDTO c, List<PuntoVentaDTO> pagos) throws SQLException {
+        String sql = "EXEC dbo.sp_InsertTempDetalleFormasPago @IDFormaPago = ?, @Pedido_ID = ?, @FormaPago = ?,"
+                + " @MontoParcial = ?, @PorcInc = ?, @MontoInc = ?, @MontoReal = ?, @NombreFormaPago = ?,"
+                + " @IDBanco = ?, @NroOperacion = ?, @CodEmp = ?";
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            for (PuntoVentaDTO p : pagos) {
+                ps.setString(1, p.getIDFormaPago());
+                ps.setString(2, c.getPedido_ID());
+                ps.setString(3, p.getFormaPago());
+                ps.setDouble(4, p.getMontoParcial());
+                ps.setDouble(5, p.getPorcInc());
+                ps.setDouble(6, p.getMontoInc());
+                ps.setDouble(7, p.getMontoReal());
+                ps.setString(8, "");                                       // @NombreFormaPago (el WinForm envía "")
+                ps.setString(9, limpio(p.getIDBanco()).isEmpty() ? "0" : p.getIDBanco());
+                ps.setString(10, limpio(p.getNroOperacion()));
+                ps.setString(11, c.getCodEmp());
+                ps.execute();
+            }
+        }
+    }
+
+    /** Borra las filas del pedido en TempDetalleFormasPago (restos de un intento anterior). */
+    public void DeleteTempDetalleFormasPago(Connection cn, String codEmp, String pedidoId) throws SQLException {
+        ejecutar(cn, "DELETE FROM dbo.TempDetalleFormasPago WHERE Pedido_ID = ? AND CodEmp = ?", pedidoId, codEmp);
+    }
+
+    /** true si el temporal aún tiene filas del pedido (sp_Insert_CabeceraVentas no las pasó a DetalleFormasPago). */
+    public boolean QuedanTempDetalleFormasPago(Connection cn, String codEmp, String pedidoId) throws SQLException {
+        try (PreparedStatement ps = cn.prepareStatement(
+                "SELECT COUNT(*) FROM dbo.TempDetalleFormasPago WHERE Pedido_ID = ? AND CodEmp = ?")) {
+            ps.setString(1, pedidoId);
+            ps.setString(2, codEmp);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
         }
     }
 
@@ -707,6 +760,33 @@ public class PuntoVentaDAO {
                 return rs.next() ? leerCabecera(rs) : null;
             }
         }
+    }
+
+    public PuntoVentaDTO ListaTiempoToleranciaXCodMembresia(String CodigoM)
+    {
+      PuntoVentaDTO lista = null;
+      Connection cn = null;
+      CallableStatement cs = null;
+      ResultSet rs = null;    
+      try
+      {
+          cn = ConexionBD.obtenerConexion();
+          String sql = "{call sp_ListaTiempoToleranciaXCodMembresia(?)}";
+          
+          cs = cn.prepareCall(sql);
+          cs.setString(1,CodigoM);         
+          rs = cs.executeQuery();
+          if(rs.next())
+          {
+              lista = new PuntoVentaDTO();             
+               lista.setToleranciaPago(rs.getInt("ToleranciaPago"));
+          }
+      }
+      catch(SQLException ex)
+      {
+          throw new IllegalStateException("Error al Mostrar los datos " + ex.getMessage());
+      }
+      return lista;       
     }
 
     private static PuntoVentaDTO leerCabecera(ResultSet rs) throws SQLException {
@@ -775,7 +855,8 @@ public class PuntoVentaDAO {
      * Al modificar: devuelve al stock lo vendido y borra el detalle anterior (Detalle_Ventas y el detalle
      * del comprobante), para volver a grabarlo con sp_Insert_Detalle_Ventas.
      * Si no se hace, sp_Insert_Detalle_Ventas actualiza la fila existente y vuelve a descontar todo el stock.
-     */
+   
+    
     public void RevierteDetalleVenta(Connection cn, PuntoVentaDTO c) throws SQLException {
         ejecutar(cn, "UPDATE P SET P.StockFinal = P.StockFinal + D.Cantidad"
                 + " FROM dbo.Productos P INNER JOIN dbo.Detalle_Ventas D ON D.Producto_ID = P.Producto_ID"
@@ -792,7 +873,7 @@ public class PuntoVentaDAO {
                 ejecutar(cn, "DELETE FROM dbo.Detalle_Nota_Venta WHERE Nota_Venta_ID = ?", c.getVenta_id());
         }
     }
-
+  */
     /** Saldo pendiente de la cuenta por cobrar de la venta (null si la venta no tiene crédito). */
     public double[] MontoYSaldoCredito(Connection cn, String codEmp, String pedidoId) throws SQLException {
         try (PreparedStatement ps = cn.prepareStatement(

@@ -1,10 +1,13 @@
 package com.registro.dao;
 
 import com.registro.config.ConexionBD;
+import com.registro.controller.FormasPagoVentaBean;
 import com.registro.dto.CajaDTO;
 import java.sql.CallableStatement;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
@@ -277,53 +280,208 @@ public class CajaDAO {
     }
 
     // ---------------------------------------------------------
+    // Venta del turno: global, pagado y crédito (CtasXCobrar)
+    // ---------------------------------------------------------
+
+    /**
+     * Montos de venta del turno para el cierre de caja, con ventas al crédito y pagos mixtos:
+     *  - VentaDia      = venta GLOBAL: suma de Cabecera_Ventas.Total (no anuladas) del turno.
+     *  - VentaCredito  = la diferencia que quedó a crédito: CtasXCobrar.Monto de cada venta,
+     *                    relacionada por CtasXCobrar.NroRegistro = Cabecera_Ventas.Pedido_ID.
+     *                    (Venta CREDITO sin cuenta por cobrar, de datos antiguos: su total.)
+     *  - VentaContado  = lo PAGADO de esas ventas = VentaDia - VentaCredito.
+     *  - VentaEfectivo = parte pagada en efectivo (filas Efectivo de DetalleFormasPago, sin el vuelto).
+     *  - VentaDeposito = parte pagada con otros medios (pago virtual, tarjeta, depósito, nota de crédito...).
+     * Las filas Crédito/Deuda de DetalleFormasPago no se suman: el crédito sale de CtasXCobrar.
+     * Una venta sin filas en DetalleFormasPago se reparte por Cabecera_Ventas.FormaPago (EFECTIVO / otro).
+     * Así, al cuadrar caja: Efectivo + Depósito = Contado (lo pagado) y Contado + Crédito = Venta global.
+     */
+    public CajaDTO MontosVentaTurno(String CodEmp, LocalDateTime FechaTurno, String Turno) {
+        CajaDTO r = new CajaDTO();
+        if (FechaTurno == null) return r;
+        Timestamp desde = ts(FechaTurno.toLocalDate().atStartOfDay());
+        Timestamp hasta = ts(FechaTurno.toLocalDate().plusDays(1).atStartOfDay());
+        String ventasTurno = " FROM dbo.Cabecera_Ventas v"
+                + " WHERE v.CodEmp = ? AND v.FechaTurno >= ? AND v.FechaTurno < ? AND RTRIM(ISNULL(v.Turno, '')) = ?"
+                + " AND UPPER(LTRIM(ISNULL(v.Estado, ''))) NOT LIKE 'ANUL%'";
+
+        // 1. Una fila por venta: total, crédito en CtasXCobrar, condición y forma de pago de la cabecera
+        String sqlVentas = "SELECT Pedido_ID = RTRIM(v.Pedido_ID), Total = ISNULL(v.Total, 0),"
+                + " CondPago = UPPER(RTRIM(ISNULL(v.CondPago, ''))), FormaPago = UPPER(RTRIM(ISNULL(v.FormaPago, ''))),"
+                + " CxC = (SELECT SUM(ISNULL(c.Monto, 0)) FROM dbo.CtasXCobrar c"
+                + "        WHERE c.NroRegistro = v.Pedido_ID AND c.CodEmp = v.CodEmp)"
+                + ventasTurno;
+        // 2. Formas de pago de esas ventas
+        String sqlPagos = "SELECT Pedido_ID = RTRIM(f.Pedido_ID), IDFormaPago = RTRIM(ISNULL(f.IDFormaPago, '')),"
+                + " Nombre = RTRIM(ISNULL(f.FormaPago, '')), Monto = SUM(ISNULL(f.MontoReal, 0))"
+                + " FROM dbo.DetalleFormasPago f"
+                + " WHERE f.CodEmp = ? AND f.Pedido_ID IN (SELECT v.Pedido_ID" + ventasTurno + ")"
+                + " GROUP BY RTRIM(f.Pedido_ID), RTRIM(ISNULL(f.IDFormaPago, '')), RTRIM(ISNULL(f.FormaPago, ''))";
+
+        java.util.Map<String, double[]> ventas = new java.util.LinkedHashMap<>();   // {total, credito, efectivoCab}
+        java.util.Map<String, double[]> pagos = new java.util.HashMap<>();          // {efectivo, otros}
+        try (Connection cn = ConexionBD.obtenerConexion()) {
+            try (PreparedStatement ps = cn.prepareStatement(sqlVentas)) {
+                filtroTurno(ps, CodEmp, desde, hasta, Turno);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        double total = rs.getDouble("Total");
+                        double cxc = rs.getDouble("CxC");
+                        boolean sinCxC = rs.wasNull();
+                        double credito = !sinCxC ? cxc : ("CREDITO".equals(texto(rs, "CondPago")) ? total : 0);
+                        credito = Math.max(0, Math.min(total, credito));
+                        ventas.put(texto(rs, "Pedido_ID"),
+                                new double[] { total, credito, "EFECTIVO".equals(texto(rs, "FormaPago")) ? 1 : 0 });
+                    }
+                }
+            }
+            try (PreparedStatement ps = cn.prepareStatement(sqlPagos)) {
+                ps.setString(1, CodEmp);
+                ps.setString(2, CodEmp);
+                ps.setTimestamp(3, desde);
+                ps.setTimestamp(4, hasta);
+                ps.setString(5, Turno == null ? "" : Turno.trim());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String tipo = FormasPagoVentaBean.tipo(texto(rs, "IDFormaPago"), texto(rs, "Nombre"));
+                        if ("credito".equals(tipo)) continue;          // el crédito sale de CtasXCobrar
+                        double[] p = pagos.computeIfAbsent(texto(rs, "Pedido_ID"), k -> new double[2]);
+                        if ("efectivo".equals(tipo)) p[0] += rs.getDouble("Monto");
+                        else p[1] += rs.getDouble("Monto");
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("No se pudieron calcular las ventas del turno: " + ex.getMessage(), ex);
+        }
+
+        double ventaDia = 0, credito = 0, efectivo = 0, otros = 0;
+        for (java.util.Map.Entry<String, double[]> e : ventas.entrySet()) {
+            double[] v = e.getValue();
+            double pagado = v[0] - v[1];
+            ventaDia += v[0];
+            credito += v[1];
+            double[] p = pagos.get(e.getKey());
+            if (p != null && p[0] + p[1] > 0) {
+                // Lo pagado según sus formas de pago (como máximo lo pagado de la venta)
+                double ef = Math.min(p[0], pagado);
+                efectivo += ef;
+                otros += Math.max(0, Math.min(p[1], pagado - ef));
+            } else if (v[2] == 1) {
+                efectivo += pagado;
+            } else {
+                otros += pagado;
+            }
+        }
+        r.setVentaDia(redondear(ventaDia));
+        r.setVentaCredito(redondear(credito));
+        r.setVentaContado(redondear(ventaDia - credito));
+        r.setVentaEfectivo(redondear(efectivo));
+        r.setVentaDeposito(redondear(otros));
+        return r;
+    }
+
+    private static double redondear(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    // ---------------------------------------------------------
+    // Montos complementarios del turno (campos nuevos de AperturaCierreCaja)
+    // ---------------------------------------------------------
+
+    /**
+     * Montos que se graban al cerrar el turno en las columnas nuevas de AperturaCierreCaja:
+     * PagoVirtual, VentaTarjeta, VentaTarjetaCom (tarjeta con comisión = DetalleFormasPago.MontoInc),
+     * VentaNotaCred (pagado con nota de crédito), VentaAnulada y TotDctosAnul (comprobantes anulados).
+     * Las formas de pago se clasifican igual que en el Punto de Venta (FormasPagoVentaBean.tipo).
+     */
+    public CajaDTO MontosComplementariosXTurno(String CodEmp, LocalDateTime FechaTurno, String Turno) {
+        CajaDTO item = new CajaDTO();
+        if (FechaTurno == null) return item;
+        Timestamp desde = ts(FechaTurno.toLocalDate().atStartOfDay());
+        Timestamp hasta = ts(FechaTurno.toLocalDate().plusDays(1).atStartOfDay());
+        String filtro = " WHERE v.CodEmp = ? AND v.FechaTurno >= ? AND v.FechaTurno < ? AND RTRIM(ISNULL(v.Turno, '')) = ?";
+        String anulada = " UPPER(LTRIM(ISNULL(v.Estado, ''))) LIKE 'ANUL%'";
+
+        String sqlPagos = "SELECT IDFormaPago = RTRIM(ISNULL(f.IDFormaPago, '')), Nombre = RTRIM(ISNULL(f.FormaPago, '')),"
+                + " Monto = SUM(ISNULL(f.MontoReal, 0)), MontoCom = SUM(ISNULL(f.MontoInc, ISNULL(f.MontoReal, 0)))"
+                + " FROM dbo.DetalleFormasPago f"
+                + " INNER JOIN dbo.Cabecera_Ventas v ON v.Pedido_ID = f.Pedido_ID AND v.CodEmp = f.CodEmp"
+                + filtro + " AND NOT" + anulada
+                + " GROUP BY RTRIM(ISNULL(f.IDFormaPago, '')), RTRIM(ISNULL(f.FormaPago, ''))";
+        String sqlAnuladas = "SELECT Cantidad = COUNT(*), Monto = SUM(ISNULL(v.Total, 0))"
+                + " FROM dbo.Cabecera_Ventas v" + filtro + " AND" + anulada;
+
+        try (Connection cn = ConexionBD.obtenerConexion()) {
+            double virtual = 0, tarjeta = 0, tarjetaCom = 0, nota = 0;
+            try (PreparedStatement ps = cn.prepareStatement(sqlPagos)) {
+                filtroTurno(ps, CodEmp, desde, hasta, Turno);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String tipo = FormasPagoVentaBean.tipo(texto(rs, "IDFormaPago"), texto(rs, "Nombre"));
+                        double m = rs.getDouble("Monto");
+                        switch (tipo) {
+                            case "virtual": virtual += m; break;
+                            case "nota":    nota += m; break;
+                            case "tarjeta": tarjeta += m; tarjetaCom += rs.getDouble("MontoCom"); break;
+                            default: break;
+                        }
+                    }
+                }
+            }
+            item.setPagoVirtual(virtual);
+            item.setVentaTarjeta(tarjeta);
+            item.setVentaTarjetaCom(tarjetaCom);
+            item.setVentaNotaCred(nota);
+
+            try (PreparedStatement ps = cn.prepareStatement(sqlAnuladas)) {
+                filtroTurno(ps, CodEmp, desde, hasta, Turno);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        item.setTotDctosAnul(rs.getInt("Cantidad"));
+                        item.setVentaAnulada(rs.getDouble("Monto"));
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+        }
+        return item;
+    }
+
+    private static void filtroTurno(PreparedStatement ps, String CodEmp, Timestamp desde, Timestamp hasta,
+                                    String Turno) throws SQLException {
+        ps.setString(1, CodEmp);
+        ps.setTimestamp(2, desde);
+        ps.setTimestamp(3, hasta);
+        ps.setString(4, Turno == null ? "" : Turno.trim());
+    }
+
+    /** Lee una columna que el SP puede no devolver todavía (script de BD sin actualizar): 0 si no está. */
+    private static double opcional(ResultSet rs, String columna) throws SQLException {
+        ResultSetMetaData md = rs.getMetaData();
+        for (int i = 1; i <= md.getColumnCount(); i++) {
+            if (columna.equalsIgnoreCase(md.getColumnLabel(i))) return rs.getDouble(i);
+        }
+        return 0;
+    }
+
+    // ---------------------------------------------------------
     // Grabar
     // ---------------------------------------------------------
 
-    /** sp_InsertAperturaCierreCaja (19 parámetros). El SP devuelve SELECT 0 AS RESULT. */
-    public boolean InsertAperturaCierreCaja(CajaDTO a) {
-        String sql = "{call sp_InsertAperturaCierreCaja(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
-        try (Connection cn = ConexionBD.obtenerConexion();
-             CallableStatement cs = cn.prepareCall(sql)) {
-            cs.setTimestamp(1, ts(a.getFechaTurno()));
-            cs.setTimestamp(2, ts(a.getFechaCaja()));
-            cs.setString(3, a.getHoraIni());
-            cs.setInt(4, a.getCodResp());
-            cs.setDouble(5, a.getMontoInicial());
-            cs.setDouble(6, a.getVentaDia());
-            cs.setDouble(7, a.getVentaContado());
-            cs.setDouble(8, a.getVentaCredito());
-            cs.setDouble(9, a.getVentaEfectivo());
-            cs.setDouble(10, a.getVentaDeposito());
-            cs.setDouble(11, a.getTotalPagos());
-            cs.setDouble(12, a.getTotalGastos());
-            cs.setDouble(13, a.getTotalIngEfectivo());
-            cs.setString(14, a.getHoraCierre());
-            cs.setString(15, a.getEstadoCaja());
-            cs.setDouble(16, a.getEfectivoActual());
-            cs.setString(17, a.getTurno());
-            cs.setString(18, a.getCodEmp());
-            cs.setInt(19, a.getUsuarioMod());
-            cs.execute();   // SET NOCOUNT ON + SELECT: executeUpdate devolvería -1
-            return true;
-        } catch (SQLException ex) {
-            ex.printStackTrace();
-            return false;
-        }
-    }
-
     /**
-     * sp_UpdateAperturaCierreCaja (19 parámetros, sin HoraIni): cierra el turno y marca Dia='C'
-     * en ventas, compras y gastos. El SP hace RETURN 0 / -1.
+     * sp_InsertAperturaCierreCaja (24 parámetros: CodEmp ... Turno + VentaNotaCred, VentaAnulada, TotDctosAnul,
+     * PagoVirtual, VentaTarjeta, VentaTarjetaCom). El SP devuelve SELECT 0 AS RESULT.
      */
-    public boolean UpdateAperturaCierreCaja(CajaDTO a) {
-        String sql = "{? = call sp_UpdateAperturaCierreCaja(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
+    public boolean InsertAperturaCierreCaja(CajaDTO a) {
+        String sql = "{call sp_InsertAperturaCierreCaja(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
         try (Connection cn = ConexionBD.obtenerConexion();
              CallableStatement cs = cn.prepareCall(sql)) {
-            cs.registerOutParameter(1, java.sql.Types.INTEGER);
-            cs.setInt(2, a.getidAperturaCierre());
-            cs.setTimestamp(3, ts(a.getFechaTurno()));
-            cs.setTimestamp(4, ts(a.getFechaCaja()));
+            cs.setString(1, a.getCodEmp());
+            cs.setTimestamp(2, ts(a.getFechaTurno()));
+            cs.setTimestamp(3, ts(a.getFechaCaja()));
+            cs.setString(4, a.getHoraIni());
             cs.setInt(5, a.getCodResp());
             cs.setDouble(6, a.getMontoInicial());
             cs.setDouble(7, a.getVentaDia());
@@ -338,8 +496,53 @@ public class CajaDAO {
             cs.setString(16, a.getEstadoCaja());
             cs.setDouble(17, a.getEfectivoActual());
             cs.setString(18, a.getTurno());
-            cs.setString(19, a.getCodEmp());
-            cs.setInt(20, a.getUsuarioMod());
+            cs.setDouble(19, a.getVentaNotaCred());
+            cs.setDouble(20, a.getVentaAnulada());
+            cs.setInt(21, a.getTotDctosAnul());
+            cs.setDouble(22, a.getPagoVirtual());
+            cs.setDouble(23, a.getVentaTarjeta());
+            cs.setDouble(24, a.getVentaTarjetaCom());
+            cs.execute();   // SET NOCOUNT ON + SELECT: executeUpdate devolvería -1
+            return true;
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * sp_UpdateAperturaCierreCaja (25 parámetros: idAperturaCierre, CodEmp ... Turno + los 6 montos nuevos;
+     * sin HoraIni): cierra el turno y marca Dia='C' en ventas, compras y gastos. El SP hace RETURN 0 / -1.
+     */
+    public boolean UpdateAperturaCierreCaja(CajaDTO a) {
+        String sql = "{? = call sp_UpdateAperturaCierreCaja(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)}";
+        try (Connection cn = ConexionBD.obtenerConexion();
+             CallableStatement cs = cn.prepareCall(sql)) {
+            cs.registerOutParameter(1, java.sql.Types.INTEGER);
+            cs.setInt(2, a.getidAperturaCierre());
+            cs.setString(3, a.getCodEmp());
+            cs.setTimestamp(4, ts(a.getFechaTurno()));
+            cs.setTimestamp(5, ts(a.getFechaCaja()));
+            cs.setInt(6, a.getCodResp());
+            cs.setDouble(7, a.getMontoInicial());
+            cs.setDouble(8, a.getVentaDia());
+            cs.setDouble(9, a.getVentaContado());
+            cs.setDouble(10, a.getVentaCredito());
+            cs.setDouble(11, a.getVentaEfectivo());
+            cs.setDouble(12, a.getVentaDeposito());
+            cs.setDouble(13, a.getTotalPagos());
+            cs.setDouble(14, a.getTotalGastos());
+            cs.setDouble(15, a.getTotalIngEfectivo());
+            cs.setString(16, a.getHoraCierre());
+            cs.setString(17, a.getEstadoCaja());
+            cs.setDouble(18, a.getEfectivoActual());
+            cs.setString(19, a.getTurno());
+            cs.setDouble(20, a.getVentaNotaCred());
+            cs.setDouble(21, a.getVentaAnulada());
+            cs.setInt(22, a.getTotDctosAnul());
+            cs.setDouble(23, a.getPagoVirtual());
+            cs.setDouble(24, a.getVentaTarjeta());
+            cs.setDouble(25, a.getVentaTarjetaCom());
             cs.execute();
             return cs.getInt(1) == 0;
         } catch (SQLException ex) {
@@ -387,6 +590,12 @@ public class CajaDAO {
                     item.setTotalGastos(rs.getDouble("TotalGastos"));
                     item.setTotalIngEfectivo(rs.getDouble("TotalIngEfectivo"));
                     item.setEfectivoActual(rs.getDouble("EfectivoActual"));
+                    item.setVentaNotaCred(opcional(rs, "VentaNotaCred"));
+                    item.setVentaAnulada(opcional(rs, "VentaAnulada"));
+                    item.setTotDctosAnul((int) opcional(rs, "TotDctosAnul"));
+                    item.setPagoVirtual(opcional(rs, "PagoVirtual"));
+                    item.setVentaTarjeta(opcional(rs, "VentaTarjeta"));
+                    item.setVentaTarjetaCom(opcional(rs, "VentaTarjetaCom"));
                     lista.add(item);
                 }
             }

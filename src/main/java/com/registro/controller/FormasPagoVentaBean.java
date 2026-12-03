@@ -85,10 +85,16 @@ public class FormasPagoVentaBean {
             activas.add(new Item("deposito", "deposito", "", "Deposito/Transferencia"));
             activas.add(new Item("nota", "nota", "", "Nota de Credito"));
         }
+
+        // La pestaña CRÉDITO de la ventana es una CONDICIÓN de la venta (no una opción del menú): debe estar
+        // siempre disponible. Si Crédito/Deuda no figura entre las formas de pago activas, se agrega con su
+        // IDFormaPago "06" (no se muestra en el menú; solo la usa la pestaña Crédito).
+        boolean hayCredito = activas.stream().anyMatch(i -> "credito".equals(i.getTipo()));
+        if (!hayCredito) activas.add(new Item("credito", "credito", ID_CREDITO, "Credito/Deuda"));
     }
 
     /** Panel de la ventana que corresponde a la forma de pago. */
-    static String tipo(String id, String nombre) {
+    public static String tipo(String id, String nombre) {
         String n = Normalizer.normalize(nombre, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT);
         if (ID_CREDITO.equals(id)) return "credito";                             // IDFormaPago "06"

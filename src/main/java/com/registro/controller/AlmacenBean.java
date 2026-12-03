@@ -1,8 +1,11 @@
 package com.registro.controller;
 
 import com.registro.dto.AlmacenDTO;
+import com.registro.dto.CategoriaDTO;
+import com.registro.dto.MarcasDTO;
 import com.registro.dto.UsuarioDTO;
 import com.registro.facade.AlmacenFACADE;
+import com.registro.facade.CatalogoFACADE;
 import jakarta.enterprise.context.SessionScoped;
 import jakarta.faces.context.FacesContext;
 import jakarta.inject.Named;
@@ -13,7 +16,8 @@ import java.util.List;
 /**
  * Almacen.xhtml (solo consulta):
  *  - Inventario del almacén: sp_ReporteExistenciasProductos (AlmacenFACADE.ReporteExistenciasProductosF).
- *    La búsqueda (producto, código, categoría o marca) y el estado se aplican sobre ese listado.
+ *    Búsqueda Por Nombre, Por Categoría o Por Marca (y el estado) sobre ese listado: filtrar(...),
+ *    que también usa el reporte PDF (ReporteExistenciasServlet).
  *  - Tarjetas y barras superiores: sp_ListaMontosExistenciasProductos (AlmacenFACADE.ListaMontosExistenciasProductosF).
  *  - Buscar / Limpiar: Buscar vuelve a consultar la BD con el filtro actual; Limpiar borra texto y estado.
  *  La paginación sigue en el navegador (paginacion.js, data-paginar).
@@ -32,7 +36,18 @@ public class AlmacenBean implements Serializable {
     /** Filtro enviado a los SP: vacío = todos los productos. */
     private static final String FILTRO_SP = "";
 
+    public static final String CRIT_NOMBRE = "NOMBRE";
+    public static final String CRIT_CATEGORIA = "CATEGORIA";
+    public static final String CRIT_MARCA = "MARCA";
+
+    /** Criterio de búsqueda: NOMBRE, CATEGORIA o MARCA. */
+    private String criterio = CRIT_NOMBRE;
     private String textoBusqueda;
+    /** 0 = todas las categorías / marcas. */
+    private int categoriaId;
+    private int marcaId;
+    private List<CategoriaDTO> listaCategorias = new ArrayList<>();
+    private List<MarcasDTO> listaMarcas = new ArrayList<>();
     /** "" (todos), disponible, bajo o agotado. */
     private String estadoFiltro = "";
 
@@ -44,6 +59,9 @@ public class AlmacenBean implements Serializable {
     /** Al abrir Almacen.xhtml: consulta existencias y totales con el último filtro usado. */
     public void prepararListado() {
         if (FacesContext.getCurrentInstance().isPostback()) return;
+        CatalogoFACADE catalogo = new CatalogoFACADE();
+        listaCategorias = catalogo.ListaCategorias();
+        listaMarcas = catalogo.ListaMarcas();
         consultar();
     }
 
@@ -55,7 +73,10 @@ public class AlmacenBean implements Serializable {
     }
 
     public String limpiar() {
+        criterio = CRIT_NOMBRE;
         textoBusqueda = null;
+        categoriaId = 0;
+        marcaId = 0;
         estadoFiltro = "";
         consultar();
         return null;
@@ -74,20 +95,58 @@ public class AlmacenBean implements Serializable {
         unidades = 0;
         for (AlmacenDTO a : listaCompleta) unidades += a.getStockFinal();
 
-        String t = textoBusqueda == null ? "" : textoBusqueda.trim().toLowerCase();
-        String est = estadoFiltro == null ? "" : estadoFiltro;
-        lista = new ArrayList<>();
-        for (AlmacenDTO a : listaCompleta) {
-            if (!est.isEmpty() && !est.equals(estado(a))) continue;
-            if (!t.isEmpty() && !contiene(a, t)) continue;
-            lista.add(a);
-        }
+        lista = filtrar(listaCompleta, criterio, textoBusqueda, categoriaId, marcaId, estadoFiltro);
     }
 
-    private static boolean contiene(AlmacenDTO a, String t) {
-        String contenido = (nz(a.getProductos()) + " " + nz(a.getidproducto()) + " "
-                + nz(a.getCategoria()) + " " + nz(a.getMarcaProducto())).toLowerCase();
-        return contenido.contains(t);
+    /**
+     * Filtro de Inventario (pantalla y reporte PDF):
+     *  - NOMBRE: el nombre del producto contiene el texto (vacío = todos).
+     *  - CATEGORIA / MARCA: Categoria_ID / MarcaProducto_ID igual al elegido (0 = todas).
+     *  - estado: "", disponible, bajo o agotado (estadoStock).
+     */
+    public static List<AlmacenDTO> filtrar(List<AlmacenDTO> datos, String criterio, String texto,
+                                           int categoriaId, int marcaId, String estado) {
+        String t = texto == null ? "" : texto.trim().toLowerCase();
+        String est = estado == null ? "" : estado.trim();
+        List<AlmacenDTO> resultado = new ArrayList<>();
+        for (AlmacenDTO a : datos) {
+            if (!est.isEmpty() && !est.equals(estadoStock(a.getStockFinal()))) continue;
+            switch (criterio == null ? CRIT_NOMBRE : criterio) {
+                case CRIT_CATEGORIA -> { if (categoriaId > 0 && a.getCategoria_ID() != categoriaId) continue; }
+                case CRIT_MARCA -> { if (marcaId > 0 && a.getMarcaProducto_ID() != marcaId) continue; }
+                default -> { if (!t.isEmpty() && !nz(a.getProductos()).toLowerCase().contains(t)) continue; }
+            }
+            resultado.add(a);
+        }
+        return resultado;
+    }
+
+    /** Texto del filtro aplicado (subtítulo de la grilla y del reporte PDF). */
+    public String getDescripcionFiltro() {
+        String d;
+        switch (criterio == null ? CRIT_NOMBRE : criterio) {
+            case CRIT_CATEGORIA -> d = categoriaId > 0 ? "Categoría: " + nombreCategoria() : "Todas las categorías";
+            case CRIT_MARCA -> d = marcaId > 0 ? "Marca: " + nombreMarca() : "Todas las marcas";
+            default -> d = textoBusqueda == null || textoBusqueda.isBlank()
+                    ? "Todos los productos" : "Nombre: \"" + textoBusqueda.trim() + "\"";
+        }
+        String est = estadoFiltro == null ? "" : estadoFiltro;
+        return switch (est) {
+            case EST_DISPONIBLE -> d + " · Disponibles";
+            case EST_BAJO -> d + " · Stock bajo";
+            case EST_AGOTADO -> d + " · Agotados";
+            default -> d;
+        };
+    }
+
+    private String nombreCategoria() {
+        for (CategoriaDTO c : listaCategorias) if (c.getCategoria_ID() == categoriaId) return nz(c.getNombre());
+        return String.valueOf(categoriaId);
+    }
+
+    private String nombreMarca() {
+        for (MarcasDTO mm : listaMarcas) if (mm.getMarca_ID() == marcaId) return nz(mm.getNombre());
+        return String.valueOf(marcaId);
     }
 
     private static String nz(String s) {
@@ -107,7 +166,11 @@ public class AlmacenBean implements Serializable {
 
     /** disponible, bajo o agotado según el stock final. */
     public String estado(AlmacenDTO a) {
-        double s = a.getStockFinal();
+        return estadoStock(a.getStockFinal());
+    }
+
+    /** Misma regla para la pantalla y el reporte PDF (ReporteExistenciasServlet). */
+    public static String estadoStock(double s) {
         if (s <= 0) return EST_AGOTADO;
         if (s <= STOCK_BAJO) return EST_BAJO;
         return EST_DISPONIBLE;
@@ -170,11 +233,20 @@ public class AlmacenBean implements Serializable {
     }
 
     // ------------------------------------------------------------------ getters / setters
-
+    
+  
     public List<AlmacenDTO> getLista() { return lista; }
     public int getTotalResultados() { return lista.size(); }
     public String getTextoBusqueda() { return textoBusqueda; }
     public void setTextoBusqueda(String textoBusqueda) { this.textoBusqueda = textoBusqueda; }
     public String getEstadoFiltro() { return estadoFiltro; }
+    public String getCriterio() { return criterio; }
+    public void setCriterio(String criterio) { this.criterio = criterio == null || criterio.isBlank() ? CRIT_NOMBRE : criterio; }
+    public int getCategoriaId() { return categoriaId; }
+    public void setCategoriaId(int categoriaId) { this.categoriaId = categoriaId; }
+    public int getMarcaId() { return marcaId; }
+    public void setMarcaId(int marcaId) { this.marcaId = marcaId; }
+    public List<CategoriaDTO> getListaCategorias() { return listaCategorias; }
+    public List<MarcasDTO> getListaMarcas() { return listaMarcas; }
     public void setEstadoFiltro(String estadoFiltro) { this.estadoFiltro = estadoFiltro; }
 }

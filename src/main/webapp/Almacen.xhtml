@@ -185,77 +185,198 @@
             font-size: 11px;
         }
 
-        /* BÚSQUEDA Y FILTROS */
+        /* BÚSQUEDA Y FILTROS (caja: criterio Por Nombre / Categoría / Marca, campo, acciones y estado) */
 
-        .almacen-toolbar {
+        .almacen-filtros {
+            margin: 0 22px 18px;
+            padding: 14px 16px;
+            border: 1px solid #DCE5F1;
+            border-radius: 12px;
+            background: linear-gradient(180deg, #F8FAFD 0%, #FFFFFF 100%);
+        }
+
+        .filtros-criterio,
+        .filtros-estado {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 12px;
+            font-size: 12px;
+        }
+
+        .filtros-criterio { margin-bottom: 12px; }
+
+        .filtros-estado {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed #DCE5F1;
+        }
+
+        .filtros-titulo {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 64px;
+            color: #10234D;
+            font-weight: 700;
+        }
+
+        .filtros-fila {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             gap: 10px;
-            padding: 0 22px 20px;
         }
 
-        .almacen-toolbar .busqueda-productos {
-            flex: 1 1 320px;
-            min-width: 180px;
-        }
-
-        .almacen-filtro {
+        /* Campo de búsqueda: texto o combo, con el mismo aspecto */
+        .filtro-campo {
             display: flex;
             align-items: center;
-            gap: 9px;
-            min-width: 180px;
-            padding: 0 12px;
-            border: 1px solid #D2DCEC;
-            border-radius: 8px;
+            gap: 10px;
+            flex: 1 1 340px;
+            min-width: 200px;
+            height: 44px;
+            padding: 0 10px 0 14px;
+            border: 1px solid #CFD9EA;
+            border-radius: 10px;
             background: #FFFFFF;
             color: #75829A;
+            transition: border-color .15s, box-shadow .15s;
         }
 
-        .almacen-filtro select {
-            width: 100%;
-            min-height: 42px;
+        .filtro-campo:focus-within {
+            border-color: #2864F0;
+            box-shadow: 0 0 0 4px rgba(40, 100, 240, .12);
+            color: #2864F0;
+        }
+
+        .filtro-campo input,
+        .filtro-campo select {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
             border: none;
             outline: none;
             background: transparent;
-            color: #41516B;
+            color: #10234D;
             font: inherit;
-            font-size: 12px;
-            cursor: pointer;
+            font-size: 13px;
         }
 
-        .almacen-buscar,
-        .almacen-limpiar {
+        .filtro-campo select { cursor: pointer; }
+
+        .filtro-tecla {
+            padding: 2px 7px;
+            border: 1px solid #D8DFEA;
+            border-bottom-width: 2px;
+            border-radius: 6px;
+            background: #F4F7FB;
+            color: #75829A;
+            font-family: inherit;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        .filtro-acciones {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .btn-filtro {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            min-height: 42px;
-            padding: 11px 17px;
-            border: none;
-            border-radius: 8px;
+            gap: 7px;
+            height: 44px;
+            padding: 0 16px;
+            border: 1px solid transparent;
+            border-radius: 10px;
             font-size: 12px;
             font-weight: 700;
             text-decoration: none;
+            white-space: nowrap;
             cursor: pointer;
+            transition: background .15s, border-color .15s;
         }
 
-        .almacen-buscar {
+        .btn-filtro-buscar { background: #2864F0; color: #FFFFFF; }
+        .btn-filtro-buscar:hover { background: #174CC5; }
+        .btn-filtro-limpiar { background: #FFFFFF; border-color: #CFD9EA; color: #34435E; }
+        .btn-filtro-limpiar:hover { background: #EDF1F7; }
+        .btn-filtro-reporte { background: #102653; color: #FFFFFF; }
+        .btn-filtro-reporte:hover { background: #1B3A7A; }
+
+        /* Chips: h:selectOneRadio se dibuja como tabla; se muestra como una fila de botones redondeados */
+        .chips,
+        .chips tbody,
+        .chips tr {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0;
+            border: 0;
+        }
+
+        .chips td {
+            display: inline-flex;
+            padding: 0;
+            border: 0;
+        }
+
+        .chips input[type="radio"] {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: 0;
+            opacity: 0;
+        }
+
+        .chips label {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 13px;
+            border: 1px solid #D8DFEA;
+            border-radius: 999px;
+            background: #FFFFFF;
+            color: #475569;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .15s, border-color .15s, color .15s;
+        }
+
+        .chips label:hover { border-color: #2864F0; color: #2864F0; }
+
+        .chips input[type="radio"]:focus-visible + label {
+            outline: 2px solid #2864F0;
+            outline-offset: 2px;
+        }
+
+        /* Criterio elegido: azul */
+        .criterio-chips input[type="radio"]:checked + label {
+            border-color: #2864F0;
             background: #2864F0;
-            color: white;
+            color: #FFFFFF;
         }
 
-        .almacen-buscar:hover {
-            background: #174CC5;
+        /* Estado: punto de color (Todos, Disponible, Stock bajo, Agotado); el elegido en azul marino */
+        .estado-chips label::before {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #94A3B8;
+            content: "";
         }
 
-        .almacen-limpiar {
-            background: #EDF1F7;
-            color: #34435E;
-        }
+        .estado-chips td:nth-child(2) label::before { background: #18BD70; }
+        .estado-chips td:nth-child(3) label::before { background: #F0AD38; }
+        .estado-chips td:nth-child(4) label::before { background: #E35454; }
 
-        .almacen-limpiar:hover {
-            background: #DDE5F0;
+        .estado-chips input[type="radio"]:checked + label {
+            border-color: #102653;
+            background: #102653;
+            color: #FFFFFF;
         }
 
         /* TABLA */
@@ -376,19 +497,17 @@
         }
 
         @media (max-width: 760px) {
-            .almacen-toolbar {
-                padding-right: 16px;
-                padding-left: 16px;
+            .almacen-filtros {
+                margin-right: 16px;
+                margin-left: 16px;
             }
 
-            .almacen-toolbar .busqueda-productos,
-            .almacen-filtro {
+            .filtro-campo,
+            .filtro-acciones {
                 flex-basis: 100%;
-                width: 100%;
             }
 
-            .almacen-buscar,
-            .almacen-limpiar {
+            .btn-filtro {
                 flex: 1;
             }
 
@@ -583,7 +702,7 @@
             <div class="card-heading movimientos-heading">
                 <div>
                     <h2>Inventario del almacén</h2>
-                    <p>Busca productos y revisa su ubicación y nivel de stock.</p>
+                    <p>#{almacenBean.descripcionFiltro}</p>
                 </div>
 
                 <span class="movimientos-count" id="cantidadResultados">
@@ -591,40 +710,89 @@
                 </span>
             </div>
 
-            <!-- BÚSQUEDA Y FILTROS -->
-            <h:form id="frmAlmacen" prependId="false" styleClass="productos-toolbar almacen-toolbar">
+            <!-- BÚSQUEDA Y FILTROS: Por Nombre / Por Categoría / Por Marca + estado + Buscar / Limpiar / Reporte PDF -->
+            <h:form id="frmAlmacen" prependId="false" styleClass="almacen-filtros">
 
-                <label class="busqueda-productos">
-                    <i class="fa-solid fa-magnifying-glass"></i>
+                <!-- 1. Criterio: muestra el texto o el combo que corresponde (JS, sin ir al servidor) -->
+                <div class="filtros-criterio">
+                    <span class="filtros-titulo"><i class="fa-solid fa-sliders"></i> Buscar:</span>
+                    <h:selectOneRadio id="criterioAlmacen" value="#{almacenBean.criterio}" layout="lineDirection"
+                                      styleClass="chips criterio-chips">
+                        <f:selectItem itemValue="NOMBRE" itemLabel="Por Nombre" />
+                        <f:selectItem itemValue="CATEGORIA" itemLabel="Por Categoría" />
+                        <f:selectItem itemValue="MARCA" itemLabel="Por Marca" />
+                    </h:selectOneRadio>
+                </div>
 
-                    <h:inputText id="buscarAlmacen" value="#{almacenBean.textoBusqueda}"
-                                 pt:placeholder="Buscar por producto o código..."
-                                 pt:aria-label="Buscar en almacén"
-                                 pt:autocomplete="off" />
-                </label>
+                <!-- 2. Campo según el criterio + acciones -->
+                <div class="filtros-fila">
+                    <label class="filtro-campo" id="campoNombre" for="buscarAlmacen"
+                           style="#{almacenBean.criterio eq 'NOMBRE' ? '' : 'display:none'}">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <h:inputText id="buscarAlmacen" value="#{almacenBean.textoBusqueda}"
+                                     pt:placeholder="Escriba el nombre del producto..."
+                                     pt:aria-label="Nombre del producto"
+                                     pt:autocomplete="off" />
+                        <kbd class="filtro-tecla" title="Pulse Enter para buscar">Enter</kbd>
+                    </label>
 
-                <label class="almacen-filtro">
-                    <i class="fa-solid fa-filter"></i>
+                    <!-- Al elegir una categoría o marca se busca de inmediato -->
+                    <label class="filtro-campo" id="campoCategoria" for="categoriaAlmacen"
+                           style="#{almacenBean.criterio eq 'CATEGORIA' ? '' : 'display:none'}">
+                        <i class="fa-solid fa-tags"></i>
+                        <h:selectOneMenu id="categoriaAlmacen" value="#{almacenBean.categoriaId}" pt:aria-label="Categoría"
+                                         onchange="document.getElementById('btnBuscarAlmacen').click();">
+                            <f:selectItem itemValue="0" itemLabel="Todas las categorías" />
+                            <f:selectItems value="#{almacenBean.listaCategorias}" var="c"
+                                           itemValue="#{c.categoria_ID}" itemLabel="#{c.nombre}" />
+                        </h:selectOneMenu>
+                    </label>
 
-                    <h:selectOneMenu id="filtroEstado" value="#{almacenBean.estadoFiltro}"
-                                     pt:aria-label="Filtrar por estado">
-                        <f:selectItem itemValue="" itemLabel="Todos los estados" />
+                    <label class="filtro-campo" id="campoMarca" for="marcaAlmacen"
+                           style="#{almacenBean.criterio eq 'MARCA' ? '' : 'display:none'}">
+                        <i class="fa-solid fa-copyright"></i>
+                        <h:selectOneMenu id="marcaAlmacen" value="#{almacenBean.marcaId}" pt:aria-label="Marca"
+                                         onchange="document.getElementById('btnBuscarAlmacen').click();">
+                            <f:selectItem itemValue="0" itemLabel="Todas las marcas" />
+                            <f:selectItems value="#{almacenBean.listaMarcas}" var="mc"
+                                           itemValue="#{mc.marca_ID}" itemLabel="#{mc.nombre}" />
+                        </h:selectOneMenu>
+                    </label>
+
+                    <div class="filtro-acciones">
+                        <h:commandLink id="btnBuscarAlmacen" action="#{almacenBean.buscar}" styleClass="btn-filtro btn-filtro-buscar">
+                            <i class="fa-solid fa-magnifying-glass"></i> Buscar
+                        </h:commandLink>
+                        <h:commandLink id="btnLimpiarAlmacen" action="#{almacenBean.limpiar}" immediate="true"
+                                       styleClass="btn-filtro btn-filtro-limpiar" title="Quitar los filtros">
+                            <i class="fa-solid fa-eraser"></i> Limpiar
+                        </h:commandLink>
+                        <!-- Reporte PDF con JasperReports (ReporteExistenciasServlet): mismo filtro de la pantalla -->
+                        <h:outputLink id="btnReporteAlmacen" value="#{request.contextPath}/reportes/existencias-almacen.pdf"
+                                      target="_blank" styleClass="btn-filtro btn-filtro-reporte"
+                                      title="Reporte PDF de existencias con el filtro aplicado (otra pestaña)">
+                            <f:param name="criterio" value="#{almacenBean.criterio}" />
+                            <f:param name="texto" value="#{almacenBean.textoBusqueda}" />
+                            <f:param name="categoria" value="#{almacenBean.categoriaId}" />
+                            <f:param name="marca" value="#{almacenBean.marcaId}" />
+                            <f:param name="estado" value="#{almacenBean.estadoFiltro}" />
+                            <f:param name="desc" value="#{almacenBean.descripcionFiltro}" />
+                            <i class="fa-solid fa-file-pdf"></i> Reporte
+                        </h:outputLink>
+                    </div>
+                </div>
+
+                <!-- 3. Estado del stock (se combina con el criterio) -->
+                <div class="filtros-estado">
+                    <span class="filtros-titulo"><i class="fa-solid fa-filter"></i> Estado:</span>
+                    <h:selectOneRadio id="filtroEstado" value="#{almacenBean.estadoFiltro}" layout="lineDirection"
+                                      styleClass="chips estado-chips" onchange="document.getElementById('btnBuscarAlmacen').click();">
+                        <f:selectItem itemValue="" itemLabel="Todos" />
                         <f:selectItem itemValue="disponible" itemLabel="Disponible" />
                         <f:selectItem itemValue="bajo" itemLabel="Stock bajo" />
                         <f:selectItem itemValue="agotado" itemLabel="Agotado" />
-                    </h:selectOneMenu>
-                </label>
-
-                <h:commandLink id="btnBuscarAlmacen" action="#{almacenBean.buscar}" styleClass="almacen-buscar">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    Buscar
-                </h:commandLink>
-
-                <h:commandLink id="btnLimpiarAlmacen" action="#{almacenBean.limpiar}" immediate="true"
-                               styleClass="almacen-limpiar">
-                    <i class="fa-solid fa-eraser"></i>
-                    Limpiar
-                </h:commandLink>
+                    </h:selectOneRadio>
+                </div>
 
             </h:form>
 
@@ -697,5 +865,45 @@
         </section>
 
     </main>
+    </ui:define>
+    <ui:define name="scripts">
+<script type="text/javascript">
+//<![CDATA[
+// Filtro de Inventario: Por Nombre / Por Categoría / Por Marca
+document.addEventListener("DOMContentLoaded", function () {
+    var campos = {
+        NOMBRE: document.getElementById("campoNombre"),
+        CATEGORIA: document.getElementById("campoCategoria"),
+        MARCA: document.getElementById("campoMarca")
+    };
+    var foco = {
+        NOMBRE: document.getElementById("buscarAlmacen"),
+        CATEGORIA: document.getElementById("categoriaAlmacen"),
+        MARCA: document.getElementById("marcaAlmacen")
+    };
+
+    // Al cambiar el criterio se muestra su campo (texto o combo) sin ir al servidor
+    document.querySelectorAll('input[name="criterioAlmacen"]').forEach(function (radio) {
+        radio.addEventListener("change", function () {
+            if (!radio.checked) return;
+            Object.keys(campos).forEach(function (k) {
+                if (campos[k]) campos[k].style.display = k === radio.value ? "" : "none";
+            });
+            if (foco[radio.value]) foco[radio.value].focus();
+        });
+    });
+
+    // Enter en el nombre ejecuta Buscar (sin esto el navegador envía el formulario sin acción)
+    if (foco.NOMBRE) {
+        foco.NOMBRE.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                document.getElementById("btnBuscarAlmacen").click();
+            }
+        });
+    }
+});
+//]]>
+</script>
     </ui:define>
 </ui:composition>

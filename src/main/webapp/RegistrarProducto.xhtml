@@ -416,7 +416,7 @@
                                 Precio Costo
                             </label>
                             <h:inputText id="precioCompra" value="#{catalogoBean.producto.precioCosto}"
-                                         pt:type="number" pt:min="0" pt:step="0.01">
+                                         styleClass="campo-decimal" pt:type="text" pt:inputmode="decimal" pt:autocomplete="off" pt:placeholder="0.00">
                                 <f:convertNumber minFractionDigits="2" maxFractionDigits="2" groupingUsed="false" locale="en_US" />
                             </h:inputText>
                         </div>
@@ -427,7 +427,7 @@
                                 Precio Venta
                             </label>
                             <h:inputText id="precioVenta" value="#{catalogoBean.producto.precioVenta}"
-                                         pt:type="number" pt:min="0" pt:step="0.01">
+                                         styleClass="campo-decimal" pt:type="text" pt:inputmode="decimal" pt:autocomplete="off" pt:placeholder="0.00">
                                 <f:convertNumber minFractionDigits="2" maxFractionDigits="2" groupingUsed="false" locale="en_US" />
                             </h:inputText>
                         </div>
@@ -438,7 +438,7 @@
                                 Precio Límite
                             </label>
                             <h:inputText id="precioLimite" value="#{catalogoBean.producto.precioLimite}"
-                                         pt:type="number" pt:min="0" pt:step="0.01">
+                                         styleClass="campo-decimal" pt:type="text" pt:inputmode="decimal" pt:autocomplete="off" pt:placeholder="0.00">
                                 <f:convertNumber minFractionDigits="2" maxFractionDigits="2" groupingUsed="false" locale="en_US" />
                             </h:inputText>
                         </div>
@@ -542,6 +542,7 @@
     </ui:define>
     <ui:define name="scripts">
 <script type="text/javascript">
+//<![CDATA[
 document.addEventListener("DOMContentLoaded", function () {
     "use strict";
 
@@ -579,6 +580,87 @@ document.addEventListener("DOMContentLoaded", function () {
     if (costo) costo.addEventListener("input", calcularUtilidad);
     if (venta) venta.addEventListener("input", calcularUtilidad);
     calcularUtilidad();
+
+    // ---------- Precios (Costo, Venta, Límite): solo números con punto decimal y formato 0.00 ----------
+    const precios = [costo, venta, document.getElementById("precioLimite")].filter(Boolean);
+
+    function formatoDecimal(campo) {
+        const texto = campo.value.replace(",", ".").trim();
+        const v = parseFloat(texto);
+        campo.value = texto === "" || isNaN(v) || v < 0 ? "0.00" : v.toFixed(2);
+    }
+
+    precios.forEach(function (campo) {
+        // Teclas: dígitos y un solo separador decimal (la coma se convierte en punto)
+        campo.addEventListener("keydown", function (e) {
+            if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;   // Tab, flechas, Borrar, Ctrl+C...
+            if (/[0-9]/.test(e.key)) return;
+            e.preventDefault();
+            if (e.key === "." || e.key === ",") {
+                const seleccion = campo.value.substring(campo.selectionStart, campo.selectionEnd);
+                const resto = campo.value.replace(seleccion, "");
+                if (!resto.includes(".")) campo.setRangeText(".", campo.selectionStart, campo.selectionEnd, "end");
+            }
+        });
+        // Pegar: se deja solo el número
+        campo.addEventListener("paste", function (e) {
+            e.preventDefault();
+            const texto = (e.clipboardData || window.clipboardData).getData("text").replace(",", ".");
+            const limpio = texto.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+            campo.setRangeText(limpio, campo.selectionStart, campo.selectionEnd, "end");
+            calcularUtilidad();
+        });
+        // Al entrar se selecciona para escribir encima; al salir queda con 2 decimales
+        campo.addEventListener("focus", function () { campo.select(); });
+        campo.addEventListener("blur", function () { formatoDecimal(campo); calcularUtilidad(); });
+        formatoDecimal(campo);
+    });
+    calcularUtilidad();
+
+    // ---------- Enter pasa al siguiente control (Shift+Enter al anterior) ----------
+    const formulario = document.getElementById("frmProducto");
+
+    function botonGuardar() {
+        const grabar = document.getElementById("btnGrabarProducto");
+        const actualizar = document.getElementById("btnActualizarProducto");
+        if (grabar && grabar.tagName === "A") return grabar;            // deshabilitado se dibuja como SPAN
+        if (actualizar && actualizar.tagName === "A") return actualizar;
+        return null;
+    }
+
+    // Controles que recorre Enter: visibles, habilitados y editables (no el código, la utilidad ni el margen)
+    function controlesEnter() {
+        return Array.from(formulario.querySelectorAll("input, select")).filter(function (c) {
+            return !c.disabled && !c.readOnly && c.type !== "hidden" && c.type !== "file"
+                && c.id !== "urlImagen" && c.offsetParent !== null;
+        });
+    }
+
+    if (formulario) {
+        formulario.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter") return;
+            const actual = e.target;
+            if (actual.tagName !== "INPUT" && actual.tagName !== "SELECT") return;   // en un botón, Enter lo pulsa
+            e.preventDefault();   // sin esto el navegador envía el formulario sin acción
+
+            if (actual.classList.contains("campo-decimal")) formatoDecimal(actual);
+            if (actual === descripcion && nombre && nombre.value.trim() === "") {
+                nombre.value = descripcion.value.trim().substring(0, 50);
+            }
+
+            const lista = controlesEnter();
+            const i = lista.indexOf(actual);
+            const siguiente = i < 0 ? null : lista[e.shiftKey ? i - 1 : i + 1];
+            if (siguiente) {
+                siguiente.focus();
+                if (siguiente.tagName === "INPUT") { try { siguiente.select(); } catch (x) { } }
+            } else if (!e.shiftKey) {
+                // Después de Precio Límite (o en la URL de la imagen): al botón Grabar / Actualizar; otro Enter lo pulsa
+                const boton = botonGuardar();
+                if (boton) boton.focus();
+            }
+        });
+    }
 
     // Al salir de la descripción se copia al nombre si está vacío (Enter en txtdesc de frm_Productos)
     if (descripcion) {
@@ -706,6 +788,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!document.querySelector(".mensajes-productos .msj-error")) descripcion.focus();
     }
 });
+//]]>
 </script>
     </ui:define>
 </ui:composition>

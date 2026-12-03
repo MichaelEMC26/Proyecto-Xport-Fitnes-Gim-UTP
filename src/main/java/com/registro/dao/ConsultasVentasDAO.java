@@ -18,6 +18,26 @@ import java.util.ArrayList;
  * @author Ing
  */
 public class ConsultasVentasDAO {
+
+    /** Hora que los SP devuelven como texto 'HH:mm' (vacío = sin hora). */
+    private static java.time.LocalTime hora(ResultSet rs) throws SQLException {
+        String h = rs.getString("Hora");
+        if (h == null || h.isBlank()) return null;
+        try {
+            return java.time.LocalTime.parse(h.trim().length() > 5 ? h.trim().substring(0, 5) : h.trim());
+        } catch (java.time.format.DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    /** Devuelve la conexión al pool y libera la sentencia y los resultados. */
+    private static void cerrar(AutoCloseable... recursos) {
+        for (AutoCloseable r : recursos) {
+            if (r == null) continue;
+            try { r.close(); } catch (Exception ex) { /* ya se cerró */ }
+        }
+    }
+
     
     public List<ConsultasVentasDTO> Consulta_VentasXDias(String CodEmp, LocalDate Desde, LocalDate Hasta, String Filtro)
     {
@@ -44,10 +64,9 @@ public class ConsultasVentasDAO {
                 ConsultasVentasDTO item = new ConsultasVentasDTO();
                 
                 Date sqlFecha = rs.getDate("Fecha");
-                Time sqlHora = rs.getTime("Hora");
                 
                 item.setFecha(rs.getDate("Fecha")!= null ? sqlFecha.toLocalDate(): null);
-                item.setHora(rs.getTime("Hora")!= null ? sqlHora.toLocalTime(): null);
+                item.setHora(hora(rs));   // texto HH:mm o vacío
                 
                 item.setPedido(rs.getString("Pedido"));
                 item.setDocumento(rs.getString("Documento"));
@@ -68,6 +87,10 @@ public class ConsultasVentasDAO {
         catch(SQLException ex)
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
+        }
+        finally
+        {
+            cerrar(rs, cs, cn);
         }
         
         return lista;
@@ -98,10 +121,9 @@ public class ConsultasVentasDAO {
                 ConsultasVentasDTO item = new ConsultasVentasDTO();
                 
                 Date sqlFecha = rs.getDate("Fecha");
-                Time sqlHora = rs.getTime("Hora");
                 
                 item.setFecha(rs.getDate("Fecha")!= null ? sqlFecha.toLocalDate(): null);
-                item.setHora(rs.getTime("Hora")!= null ? sqlHora.toLocalTime(): null);
+                item.setHora(hora(rs));   // texto HH:mm o vacío
                 
                 item.setPedido(rs.getString("Pedido"));
                 item.setDocumento(rs.getString("Documento"));
@@ -119,6 +141,10 @@ public class ConsultasVentasDAO {
         catch(SQLException ex)
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
+        }
+        finally
+        {
+            cerrar(rs, cs, cn);
         }
         
         return lista;
@@ -174,6 +200,10 @@ public class ConsultasVentasDAO {
         catch(SQLException ex)
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
+        }
+        finally
+        {
+            cerrar(rs, cs, cn);
         }
         
         return lista;
@@ -233,6 +263,10 @@ public class ConsultasVentasDAO {
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
         }
+        finally
+        {
+            cerrar(rs, cs, cn);
+        }
         
         return lista;
     }
@@ -263,9 +297,7 @@ public class ConsultasVentasDAO {
                 
                 Date sqlFecha = rs.getDate("Fecha"); 
                 item.setFecha(rs.getDate("Fecha")!= null ? sqlFecha.toLocalDate(): null);
-                
-                Time sqlHora = rs.getTime("Hora");
-                item.setHora(rs.getTime("Hora")!= null ? sqlHora.toLocalTime(): null);
+                item.setHora(hora(rs));   // texto HH:mm o vacío
                 
                 item.setRegistro(rs.getString("Asistencia"));
                 item.setPedido(rs.getString("Documento"));
@@ -285,6 +317,10 @@ public class ConsultasVentasDAO {
         catch(SQLException ex)
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
+        }
+        finally
+        {
+            cerrar(rs, cs, cn);
         }
         
         return lista;
@@ -333,6 +369,10 @@ public class ConsultasVentasDAO {
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
         }
+        finally
+        {
+            cerrar(rs, cs, cn);
+        }
         
         return lista;
     }
@@ -380,6 +420,10 @@ public class ConsultasVentasDAO {
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
         }
+        finally
+        {
+            cerrar(rs, cs, cn);
+        }
         
         return lista;
     }
@@ -414,7 +458,7 @@ public class ConsultasVentasDAO {
                 item.setPago(rs.getString("Pago"));
                 item.setDocumento(rs.getString("Documento"));
                 item.setCliente(rs.getString("Cliente"));
-                item.setVenta(rs.getDouble("Venta"));
+                item.setComprobante(rs.getString("Venta"));   // "BOLETA 001-..." (texto): comprobante de la venta
                 item.setDeuda(rs.getDouble("Deuda"));
                 item.setCobrado(rs.getDouble("Cobrado"));
                 item.setSaldo(rs.getDouble("Saldo"));
@@ -428,6 +472,10 @@ public class ConsultasVentasDAO {
         catch(SQLException ex)
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
+        }
+        finally
+        {
+            cerrar(rs, cs, cn);
         }
         
         return lista;
@@ -478,6 +526,10 @@ public class ConsultasVentasDAO {
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
         }
+        finally
+        {
+            cerrar(rs, cs, cn);
+        }
         
         return lista;
     }
@@ -523,6 +575,10 @@ public class ConsultasVentasDAO {
         catch(SQLException ex)
         {
             throw new IllegalStateException("No se puede mostrar la Informacion" + ex.getMessage(), ex);
+        }
+        finally
+        {
+            cerrar(rs, cs, cn);
         }
         
         return lista;

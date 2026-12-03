@@ -710,7 +710,7 @@ GO
 CREATE proc sp_ListaMembresia    
 as    
 select CodigoM,NombreMembresia,Duracion_Dias,Duracion_Semanas,Duracion_Meses,Duracion_Anios,  
-       DiasLimite,Tarifa,m.IDFrecuencia,f.Frecuencia,m.Estado--,UsuarioMod    
+       DiasLimite,Tarifa,m.IDFrecuencia,f.Frecuencia,m.Estado,ToleranciaPago 
 from Membresia m
 INNER JOIN Frecuencia f ON m.IDFrecuencia=f.IDFrecuencia
   
@@ -725,7 +725,7 @@ CREATE proc sp_ListaMembresiaXCod
 @CodigoM varchar(4)    
 as    
 select CodigoM,NombreMembresia,Duracion_Dias,Duracion_Semanas,Duracion_Meses,Duracion_Anios,  
-       DiasLimite,Tarifa,m.IDFrecuencia,f.Frecuencia,m.Estado--,UsuarioMod    
+       DiasLimite,Tarifa,m.IDFrecuencia,f.Frecuencia,m.Estado,ToleranciaPago  
 from Membresia m
 INNER JOIN Frecuencia f ON m.IDFrecuencia=f.IDFrecuencia 
  AND CodigoM=@CodigoM   
@@ -1108,92 +1108,99 @@ select [IDFrecuencia],[Frecuencia],[Estado]FROM [dbo].[Frecuencia]
 
 GO
 
-IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE ='P'AND NAME = 'sp_InsertMembresia')
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_InsertMembresia')
 BEGIN
 DROP PROC sp_InsertMembresia
-END
-GO
-CREATE PROCEDURE sp_InsertMembresia  
-(  
- @CodigoM VARCHAR(4),  
- @NombreMembresia VARCHAR(50),  
- @Duracion_Dias INT,  
- @Duracion_Semanas INT,  
- @Duracion_Meses INT,  
- @Duracion_Anios INT,  
- @DiasLimite INT,   
- @Tarifa MONEY,  
- @Estado CHAR(10),  
- @IDFrecuencia INT  
-)  
-AS  
-BEGIN  
- INSERT INTO Membresia  
- (  
-  CodigoM,  
-  NombreMembresia,  
-  Duracion_Dias,  
-  Duracion_Semanas,  
-  Duracion_Meses,  
-  Duracion_Anios,  
-  DiasLimite,  
-  Tarifa,  
-  Estado,
-  IDFrecuencia 
- )  
- VALUES  
- (  
-  @CodigoM,  
-  @NombreMembresia,  
-  @Duracion_Dias,  
-  @Duracion_Semanas,  
-  @Duracion_Meses,  
-  @Duracion_Anios,  
-  @DiasLimite,  
-  @Tarifa,  
-  @Estado,  
-  @IDFrecuencia  
- )  
-END  
-
-GO
+   END
+GO 
+CREATE PROCEDURE sp_InsertMembresia    
+(    
+ @CodigoM VARCHAR(4),    
+ @NombreMembresia VARCHAR(50),    
+ @Duracion_Dias INT,    
+ @Duracion_Semanas INT,    
+ @Duracion_Meses INT,    
+ @Duracion_Anios INT,    
+ @DiasLimite INT,     
+ @Tarifa MONEY,    
+ @Estado CHAR(10),    
+ @IDFrecuencia INT,
+ @ToleranciaPago int
+)    
+AS    
+BEGIN    
+ INSERT INTO Membresia    
+ (    
+  CodigoM,    
+  NombreMembresia,    
+  Duracion_Dias,    
+  Duracion_Semanas,    
+  Duracion_Meses,    
+  Duracion_Anios,    
+  DiasLimite,    
+  Tarifa,    
+  Estado,  
+  IDFrecuencia,
+  ToleranciaPago 
+ )    
+ VALUES    
+ (    
+  @CodigoM,    
+  @NombreMembresia,    
+  @Duracion_Dias,    
+  @Duracion_Semanas,    
+  @Duracion_Meses,    
+  @Duracion_Anios,    
+  @DiasLimite,    
+  @Tarifa,    
+  @Estado,    
+  @IDFrecuencia,
+  @ToleranciaPago
+ )    
+END    
   
-IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE ='P'AND NAME = 'sp_UpdateMembresia')
+GO
+
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_UpdateMembresia')
 BEGIN
 DROP PROC sp_UpdateMembresia
-END
-GO
-CREATE PROCEDURE sp_UpdateMembresia  
-(  
- @CodigoM VARCHAR(4),  
- @NombreMembresia VARCHAR(50),  
- @Duracion_Dias INT,  
- @Duracion_Semanas INT,  
- @Duracion_Meses INT,  
- @Duracion_Anios INT,  
- @DiasLimite INT,  
- @Tarifa MONEY,  
- @Estado CHAR(10),  
- @IDFrecuencia INT  
-)  
-AS  
-BEGIN  
- UPDATE Membresia  
- SET  
-  NombreMembresia = @NombreMembresia,  
-  Duracion_Dias = @Duracion_Dias,  
-  Duracion_Semanas = @Duracion_Semanas,  
-  Duracion_Meses = @Duracion_Meses,  
-  Duracion_Anios = @Duracion_Anios,  
-  DiasLimite = @DiasLimite,    
-  Tarifa = @Tarifa,  
-  Estado = @Estado,  
-  IDFrecuencia = @IDFrecuencia  
- WHERE CodigoM = @CodigoM  
-END  
+   END
+GO 
+CREATE PROCEDURE sp_UpdateMembresia    
+(    
+ @CodigoM VARCHAR(4),    
+ @NombreMembresia VARCHAR(50),    
+ @Duracion_Dias INT,    
+ @Duracion_Semanas INT,    
+ @Duracion_Meses INT,    
+ @Duracion_Anios INT,    
+ @DiasLimite INT,    
+ @Tarifa MONEY,    
+ @Estado CHAR(10),    
+ @IDFrecuencia INT,
+ @ToleranciaPago int    
+)    
+AS    
+BEGIN    
+ UPDATE Membresia    
+ SET    
+  NombreMembresia = @NombreMembresia,    
+  Duracion_Dias = @Duracion_Dias,    
+  Duracion_Semanas = @Duracion_Semanas,    
+  Duracion_Meses = @Duracion_Meses,    
+  Duracion_Anios = @Duracion_Anios,    
+  DiasLimite = @DiasLimite,      
+  Tarifa = @Tarifa,    
+  Estado = @Estado,    
+  IDFrecuencia = @IDFrecuencia,
+  ToleranciaPago=@ToleranciaPago
+ WHERE CodigoM = @CodigoM   
+ 
+END    
+    
   
-
 GO
+
 
 ALTER TABLE DiasMembresia DROP COLUMN UsuarioMod
 GO
@@ -1752,6 +1759,23 @@ CREATE proc sp_lista_Codigoclientes_Activos
 as    
 select Cliente_ID from cliente where Estado='Activo'    
 
+GO
+
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE ='P'AND NAME = 'sp_lista_ClienteXCorreoCodigo')
+BEGIN
+DROP PROC sp_lista_ClienteXCorreoCodigo
+END
+GO
+CREATE  proc sp_lista_ClienteXCorreoCodigo --'000001'     
+@Correo varchar(100), 
+@cliente_id char(8)      
+as      
+select Cliente_ID,RazonSocial,Direccion,Telefono,Estado,Telefono2,Correo,Sexo,RucDNI,TipoId,    
+       Foto,Contacto,TelefonoCont, HuellaDactilar    
+from cliente   
+where Correo=@Correo and cliente_id=@cliente_id      
+      
+  
 GO
 
 /* Prueba:

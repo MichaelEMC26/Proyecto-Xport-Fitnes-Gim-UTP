@@ -4,7 +4,7 @@
     Submenú ADMINISTRACIÓN del menú lateral (lo incluye menuLateral.xhtml debajo de Almacén con
     <nav:menuAdministracion opcion="..."/>). Gastos, que antes era una opción suelta, pasa aquí.
     La opción activa la indica cada página con <ui:param name="menuOpcion" .../>: gastos (gastos.xhtml),
-    informeCaja (InformeCajaDiario.xhtml).
+    informeCaja (InformeCajaDiario.xhtml), ventasIngresos (VentasIngresos.xhtml), cuentasCobrar (CuentasXCobrar.xhtml).
     Registrar Gastos, Cuentas por Cobrar y Cuentas por Pagar todavía no tienen páginas:
     se muestran como "Próximamente".
 -->
@@ -16,8 +16,8 @@
     <cc:attribute name="opcion" type="java.lang.String" default=""/>
 </cc:interface>
 <cc:implementation>
-    <li class="menu-desplegable #{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja' ? 'abierto' : ''}" id="menuAdministracion">
-        <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuAdministracion')" aria-expanded="#{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja'}">
+    <li class="menu-desplegable #{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos' or cc.attrs.opcion eq 'cuentasCobrar' ? 'abierto' : ''}" id="menuAdministracion">
+        <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuAdministracion')" aria-expanded="#{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos' or cc.attrs.opcion eq 'cuentasCobrar'}">
             <i class="fa-solid fa-briefcase"></i><span>Administración</span>
             <i class="fa-solid fa-chevron-down flecha-submenu"></i>
         </a>
@@ -34,12 +34,13 @@
                 </ul>
             </li>
 
-            <!-- Cuentas por Cobrar: sin páginas todavía -->
-            <li class="menu-desplegable" id="menuCuentasCobrar">
-                <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuCuentasCobrar')" aria-expanded="false">
+            <!-- Cuentas por Cobrar: Cobranzas por Fechas (CuentasXCobrar.xhtml) -->
+            <li class="menu-desplegable #{cc.attrs.opcion eq 'cuentasCobrar' ? 'abierto' : ''}" id="menuCuentasCobrar">
+                <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuCuentasCobrar')" aria-expanded="#{cc.attrs.opcion eq 'cuentasCobrar'}">
                     <i class="fa-solid fa-hand-holding-dollar"></i><span>Cuentas por Cobrar</span><i class="fa-solid fa-chevron-down flecha-submenu"></i>
                 </a>
                 <ul class="submenu-interno" id="submenuCuentasCobrar">
+                    <li class="#{cc.attrs.opcion eq 'cuentasCobrar' ? 'submenu-activo' : ''}"><h:link outcome="/CuentasXCobrar.xhtml"><i class="fa-solid fa-hand-holding-dollar"></i><span>Cobranzas por Fechas</span></h:link></li>
                     <li class="menu-proximamente"><span class="enlace-proximamente" title="Próximamente"><i class="fa-solid fa-list"></i><span>Ver Créditos Pendientes</span><small></small></span></li>
                     <li class="menu-proximamente"><span class="enlace-proximamente" title="Próximamente"><i class="fa-solid fa-pen-to-square"></i><span>Actualizar Créditos</span><small></small></span></li>
                 </ul>
@@ -56,13 +57,13 @@
                 </ul>
             </li>
              <!-- Reportes e Informes -->
-            <li class="menu-desplegable #{cc.attrs.opcion eq 'informeCaja' ? 'abierto' : ''}" id="menuInformes">
-                <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuInformes')" aria-expanded="#{cc.attrs.opcion eq 'informeCaja'}">
+            <li class="menu-desplegable #{cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos' ? 'abierto' : ''}" id="menuInformes">
+                <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuInformes')" aria-expanded="#{cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos'}">
                     <i class="fa-solid fa-file-invoice"></i><span>Reportes e Informes</span><i class="fa-solid fa-chevron-down flecha-submenu"></i>
                 </a>
                 <ul class="submenu-interno" id="submenuInformes">
-                    <li class="menu-proximamente"><span class="enlace-proximamente" title="Próximamente"><i class="fa-solid fa-list"></i><span>Reporte de Ventas por Fechas</span><small></small></span></li>
-                    <li class="#{cc.attrs.opcion eq 'informeCaja' ? 'submenu-activo' : ''}"><h:link outcome="/InformeCajaDiario.xhtml"><i class="fa-solid fa-cash-register"></i><span>Informes de Caja e Ingresos Diario</span></h:link></li>
+                    <li class="#{cc.attrs.opcion eq 'ventasIngresos' ? 'submenu-activo' : ''}"><h:link outcome="/VentasIngresos.xhtml"><i class="fa-solid fa-chart-line"></i><span>Ventas e Ingresos por Fechas</span></h:link></li>
+                    <li class="#{cc.attrs.opcion eq 'informeCaja' ? 'submenu-activo' : ''}"><h:link outcome="/InformeCajaDiario.xhtml"><i class="fa-solid fa-cash-register"></i><span>Informe de Caja e Ingresos</span></h:link></li>
                 </ul>
             </li>
             

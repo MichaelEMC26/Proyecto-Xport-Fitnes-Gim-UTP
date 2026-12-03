@@ -530,6 +530,24 @@
 
                     </label>
 
+                    <!-- TOLERANCIA DE PAGO (Membresia.ToleranciaPago) -->
+                    <label class="catalogo-campo">
+
+                        <span>
+                            <i class="fa-solid fa-hand-holding-dollar"></i>
+                            Tolerancia de pago (días)
+                        </span>
+
+                        <h:inputText value="#{membresiaBean.plan.toleranciaPago}"
+                                     a:type="number" a:min="0" a:placeholder="0"
+                                     converterMessage="Tolerancia de pago: ingrese un número entero." />
+
+                        <small>
+                            Días de plazo para pagar al crédito: la fecha de vencimiento del crédito será la fecha de la venta más estos días.
+                        </small>
+
+                    </label>
+
                     <!-- BOTONES -->
                     <div class="catalogo-botones">
 

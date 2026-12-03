@@ -5,6 +5,7 @@
 package com.registro.dto;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.LocalDate;
 /**
  *
  * @author Ing
@@ -62,6 +63,15 @@ public class AlmacenDTO {
     private double CantItemsStockMin;
     private double CantItemsSinStock;
     
+    private int CodAlmacen;   
+    private LocalDateTime FechaInv;    
+    private double StockSistema;  
+    private double StockReal; 
+    private double Diferencia;   
+    private String Observacion;  
+    private String CodProd;
+    private String Estado;     
+         
     public String getidproducto(){return idproducto;}
     public void setidproducto(String idproducto){this.idproducto = idproducto;}
     
@@ -206,4 +216,29 @@ public class AlmacenDTO {
     public double getCantItemsSinStock(){return CantItemsSinStock;}
     public void setCantItemsSinStock(double CantItemsSinStock){this.CantItemsSinStock = CantItemsSinStock;}
 
+    
+ 
+    public int getCodAlmacen(){return CodAlmacen;}
+    public void setCodAlmacen(int CodAlmacen){this.CodAlmacen = CodAlmacen;}
+
+    public LocalDateTime getFechaInv(){return FechaInv;}
+    public void setFechaInv(LocalDateTime FechaInv){this.FechaInv = FechaInv;}
+ 
+    public double getStockSistema(){return StockSistema;}
+    public void setStockSistema(double StockSistema){this.StockSistema = StockSistema;}
+
+    public double getStockReal(){return StockReal;}
+    public void setStockReal(double StockReal){this.StockReal = StockReal;}
+
+    public double getDiferencia(){return Diferencia;}
+    public void setDiferencia(double Diferencia){this.Diferencia = Diferencia;}
+
+    public String getObservacion(){return Observacion;}
+    public void setObservacion(String Observacion){this.Observacion = Observacion;}
+    
+    public String getCodProd(){return CodProd;}
+    public void setCodProd(String CodProd){this.CodProd = CodProd;}
+    
+    public String getEstado(){return Estado;}
+    public void setEstado(String Estado){this.Estado = Estado;}
 }

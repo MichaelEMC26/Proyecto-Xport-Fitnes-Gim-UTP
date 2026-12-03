@@ -15,7 +15,9 @@ import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
 
@@ -103,6 +105,7 @@ public class CatalogoBean implements Serializable {
     /** Al abrir Productos.xhtml: consulta el listado con el último filtro usado. */
     public void prepararListado() {
         if (FacesContext.getCurrentInstance().isPostback()) return;
+        limpiarCategoriaMarca();   // al volver a entrar, la grilla aparece normal (sin combos)
         cargarCombos();
         refrescarLista();
     }
@@ -141,13 +144,17 @@ public class CatalogoBean implements Serializable {
         prepararParaGuardar();
         String subida = resolverImagen();
         if (subida == null) return null;
+        String provisional = producto.getProducto_ID();
+        // El DAO asigna el código definitivo al grabar (otro terminal pudo usar el provisional)
         if (new CatalogoFACADE().Insert_ProductosD(producto)) {
             imagenGrabada();
-            info("Se grabó correctamente el producto " + producto.getProducto_ID() + ".");
+            info("Se grabó correctamente el producto " + producto.getProducto_ID() + "."
+                    + (producto.getProducto_ID().equals(provisional) ? ""
+                       : " (El código " + provisional + " lo usó otro usuario; se asignó el siguiente)."));
             nuevo();
         } else {
             AlmacenImagenesProducto.borrar(subida);   // el producto no se grabó: no queda el archivo suelto
-            error("No se pudo grabar el producto. Verifique que el código no exista y que los datos sean correctos.");
+            error("No se pudo grabar el producto. Revise el registro de Tomcat para ver el detalle.");
         }
         return null;
     }
@@ -169,7 +176,7 @@ public class CatalogoBean implements Serializable {
             return "/Productos.xhtml?faces-redirect=true";
         } else {
             AlmacenImagenesProducto.borrar(subida);
-            error("No se pudo actualizar el producto.");
+            error("No se pudo actualizar el producto. Revise el registro de Tomcat para ver el detalle.");
         }
         return null;
     }
@@ -198,6 +205,7 @@ public class CatalogoBean implements Serializable {
         p.setTipoProd(fila.getTipoProd() == null || fila.getTipoProd().isBlank() ? "V" : fila.getTipoProd());
         p.setStockMinimo(Math.max(0, fila.getStockMinimo()));
         p.setTipoBien_ID(fila.getTipoBien_ID());
+        p.setUsuarioMod(fila.getUsuarioMod());
         producto = p;
         edicion = true;
         limpiarImagen();
@@ -337,6 +345,124 @@ public class CatalogoBean implements Serializable {
     public boolean isQuitarImagen() { return quitarImagen; }
     public void setQuitarImagen(boolean quitarImagen) { this.quitarImagen = quitarImagen; }
 
+    // ------------------------------------------------------------------ Actualizar Categorías y Marcas
+
+    /*
+     * Edición rápida en la grilla de Productos.xhtml:
+     *  1. "Actualizar Categorías y Marcas" cambia las celdas Categoría y Marca por combos.
+     *  2. Se eligen los valores (en cualquier página: los cambios se guardan por código de producto).
+     *  3. "Guardar Cambios" graba solo las filas cambiadas con CatalogoFACADE.UpdateProductosCategoriaMarcaF
+     *     (sp_UpdateProductosCategoriaMarca) y vuelve a consultar la lista.
+     */
+    private boolean modoCategoriaMarca;
+    /** Valor elegido en el combo, por Producto_ID. */
+    private final Map<String, Integer> nuevaCategoria = new HashMap<>();
+    private final Map<String, Integer> nuevaMarca = new HashMap<>();
+    /** Valor que tenía el producto al activar la edición, por Producto_ID. */
+    private final Map<String, Integer> originalCategoria = new HashMap<>();
+    private final Map<String, Integer> originalMarca = new HashMap<>();
+
+    public String activarCategoriaMarca() {
+        if (lista == null || lista.isEmpty()) {
+            error("No hay productos en la lista para actualizar su categoría y marca.");
+            return null;
+        }
+        limpiarCategoriaMarca();
+        for (CatalogoDTO p : lista) {
+            // El listado trae el nombre de la categoría y la marca: se pasa a su ID para el combo.
+            int cat = idCategoria(p.getCategoria());
+            int mar = idMarca(p.getMarca());
+            originalCategoria.put(p.getProducto_ID(), cat);
+            originalMarca.put(p.getProducto_ID(), mar);
+            nuevaCategoria.put(p.getProducto_ID(), cat);
+            nuevaMarca.put(p.getProducto_ID(), mar);
+        }
+        modoCategoriaMarca = true;
+        return null;
+    }
+
+    public String cancelarCategoriaMarca() {
+        limpiarCategoriaMarca();
+        info("Se cancelaron los cambios de categoría y marca.");
+        return null;
+    }
+
+    public String guardarCategoriaMarca() {
+        if (!modoCategoriaMarca) return null;
+        String emp = codEmp();
+        List<CatalogoDTO> cambios = new ArrayList<>();
+        for (CatalogoDTO p : lista) {
+            String id = p.getProducto_ID();
+            if (!cambio(id)) continue;
+            int cat = valor(nuevaCategoria.get(id));
+            int mar = valor(nuevaMarca.get(id));
+            if (cat <= 0 || mar <= 0) {
+                error("El producto " + id + " (" + p.getNombreProducto() + ") debe tener categoría y marca. No se grabó ningún cambio.");
+                return null;
+            }
+            CatalogoDTO c = new CatalogoDTO();
+            c.setCodEmp(emp);
+            c.setProducto_ID(id);
+            c.setCategoria_ID(cat);
+            c.setMarcaProducto_ID(mar);
+            cambios.add(c);
+        }
+        if (cambios.isEmpty()) {
+            info("No hay cambios de categoría o marca para guardar.");
+            return null;
+        }
+
+        CatalogoFACADE f = new CatalogoFACADE();
+        int grabados = 0;
+        List<String> fallidos = new ArrayList<>();
+        for (CatalogoDTO c : cambios) {
+            if (f.UpdateProductosCategoriaMarcaF(c)) grabados++;
+            else fallidos.add(c.getProducto_ID());
+        }
+
+        limpiarCategoriaMarca();
+        refrescarLista();
+        if (grabados > 0) {
+            info("Se actualizó la categoría y marca de " + grabados + (grabados == 1 ? " producto." : " productos."));
+        }
+        if (!fallidos.isEmpty()) {
+            error("No se pudo actualizar: " + String.join(", ", fallidos) + ". Vuelva a intentarlo.");
+        }
+        return null;
+    }
+
+    /** true si en la fila se eligió una categoría o marca distinta a la que tenía. */
+    private boolean cambio(String id) {
+        if (!originalCategoria.containsKey(id)) return false;
+        return valor(nuevaCategoria.get(id)) != valor(originalCategoria.get(id))
+            || valor(nuevaMarca.get(id)) != valor(originalMarca.get(id));
+    }
+
+    private static int valor(Integer v) {
+        return v == null ? 0 : v;
+    }
+
+    private void limpiarCategoriaMarca() {
+        modoCategoriaMarca = false;
+        nuevaCategoria.clear();
+        nuevaMarca.clear();
+        originalCategoria.clear();
+        originalMarca.clear();
+    }
+
+    public boolean isModoCategoriaMarca() { return modoCategoriaMarca; }
+    public Map<String, Integer> getNuevaCategoria() { return nuevaCategoria; }
+    public Map<String, Integer> getNuevaMarca() { return nuevaMarca; }
+    public Map<String, Integer> getOriginalCategoria() { return originalCategoria; }
+    public Map<String, Integer> getOriginalMarca() { return originalMarca; }
+
+    /** Filas cambiadas en toda la lista (todas las páginas). */
+    public int getCambiosCategoriaMarca() {
+        int n = 0;
+        for (String id : originalCategoria.keySet()) if (cambio(id)) n++;
+        return n;
+    }
+
     // ------------------------------------------------------------------ apoyo
 
     /** Repite el último listado (general, por nombre o por marca), como frm_Productos tras grabar. */
@@ -385,7 +511,77 @@ public class CatalogoBean implements Serializable {
             }
             if (p.getStockFinal() > 0) resumenUnidades += p.getStockFinal();
         }
+        calcularCategorias(activos);
     }
+
+    // ------------------------------------------------------------------ Productos por categoría
+
+    /** Colores de las categorías (de mayor a menor cantidad); el último es para "Otras categorías". */
+    private static final String[] COLORES_CATEGORIA =
+            {"#102653", "#2864F0", "#18BD70", "#F0AD38", "#7950C9", "#0EA5B7", "#E35454", "#94A3B8"};
+    /** Categorías que se muestran por separado; el resto se suma en "Otras categorías". */
+    private static final int MAX_CATEGORIAS = 7;
+
+    private List<CategoriaResumen> resumenCategorias = new ArrayList<>();
+    private int totalCategorias;
+
+    /** Una fila del cuadro Productos por categoría. */
+    public static class CategoriaResumen implements Serializable {
+        private static final long serialVersionUID = 1L;
+        private final String nombre;
+        private final int cantidad;
+        private final double porcentaje;
+        private final String color;
+
+        CategoriaResumen(String nombre, int cantidad, int total, String color) {
+            this.nombre = nombre;
+            this.cantidad = cantidad;
+            this.porcentaje = total == 0 ? 0 : Math.round(cantidad * 1000.0 / total) / 10.0;   // 1 decimal
+            this.color = color;
+        }
+
+        public String getNombre() { return nombre; }
+        public int getCantidad() { return cantidad; }
+        /** Porcentaje real (0-100, un decimal): ancho de las barras. */
+        public double getPorcentaje() { return porcentaje; }
+        public String getPorcentajeTexto() { return String.format(java.util.Locale.US, "%.1f%%", porcentaje); }
+        public String getColor() { return color; }
+    }
+
+    /**
+     * Cuenta los productos activos por la categoría que tienen (la que devuelve el listado de productos),
+     * de mayor a menor. Solo aparecen las categorías que tienen productos.
+     */
+    private void calcularCategorias(List<CatalogoDTO> activos) {
+        Map<String, Integer> cuenta = new HashMap<>();
+        for (CatalogoDTO p : activos) {
+            String cat = p.getCategoria() == null || p.getCategoria().isBlank() ? "Sin categoría" : p.getCategoria().trim();
+            cuenta.merge(cat, 1, Integer::sum);
+        }
+        List<Map.Entry<String, Integer>> orden = new ArrayList<>(cuenta.entrySet());
+        orden.sort((a, b) -> b.getValue() != a.getValue().intValue()
+                ? Integer.compare(b.getValue(), a.getValue()) : a.getKey().compareToIgnoreCase(b.getKey()));
+
+        int total = activos.size();
+        totalCategorias = orden.size();
+        resumenCategorias = new ArrayList<>();
+        int otras = 0;
+        for (int i = 0; i < orden.size(); i++) {
+            if (i < MAX_CATEGORIAS || orden.size() == MAX_CATEGORIAS + 1) {
+                resumenCategorias.add(new CategoriaResumen(orden.get(i).getKey(), orden.get(i).getValue(), total,
+                        COLORES_CATEGORIA[Math.min(i, COLORES_CATEGORIA.length - 1)]));
+            } else {
+                otras += orden.get(i).getValue();
+            }
+        }
+        if (otras > 0) {
+            resumenCategorias.add(new CategoriaResumen("Otras categorías (" + (orden.size() - MAX_CATEGORIAS) + ")",
+                    otras, total, COLORES_CATEGORIA[COLORES_CATEGORIA.length - 1]));
+        }
+    }
+
+    public List<CategoriaResumen> getResumenCategorias() { return resumenCategorias; }
+    public int getTotalCategorias() { return totalCategorias; }
 
     /** Ancho (%) de las barras del Estado del inventario. */
     private int porcentaje(int cantidad) {
@@ -408,14 +604,29 @@ public class CatalogoBean implements Serializable {
 
     private boolean validar() {
         // En frm_Productos, al dar Enter en Descripción se copia al Nombre del producto.
+        // NombreProducto es VARCHAR(50): al copiar la descripción (hasta 100) se corta a 50.
         if (vacio(producto.getNombreProducto()) && !vacio(producto.getDescripcion())) {
-            producto.setNombreProducto(producto.getDescripcion().trim());
+            String d = producto.getDescripcion().trim();
+            producto.setNombreProducto(d.length() > 50 ? d.substring(0, 50).trim() : d);
         }
         if (vacio(producto.getDescripcion()) && !vacio(producto.getNombreProducto())) {
             producto.setDescripcion(producto.getNombreProducto().trim());
         }
         if (vacio(producto.getNombreProducto())) {
             error("Ingrese los datos completos: la descripción o el nombre del producto.");
+            return false;
+        }
+        // Longitudes de sp_Insert_Productos / sp_Update_Productos: si se pasan, el SP falla (RETURN -1)
+        if (largo(producto.getNombreProducto()) > 50) {
+            error("El nombre del producto no puede tener más de 50 caracteres.");
+            return false;
+        }
+        if (largo(producto.getDescripcion()) > 100) {
+            error("La descripción no puede tener más de 100 caracteres.");
+            return false;
+        }
+        if (largo(producto.getCodigoBarra()) > 50) {
+            error("El código de barra no puede tener más de 50 caracteres.");
             return false;
         }
         if (producto.getCategoria_ID() <= 0) {
@@ -447,6 +658,8 @@ public class CatalogoBean implements Serializable {
         producto.setNombreProducto(producto.getNombreProducto().trim());
         producto.setDescripcion(producto.getDescripcion().trim());
         producto.setCodEmp(codEmp());
+        Object u = FacesContext.getCurrentInstance().getExternalContext().getSessionMap().get("usuarioAutenticado");
+        if (u instanceof UsuarioDTO dto) producto.setUsuarioMod(dto.getPersonal_ID());   // quién graba o modifica
         if (!"S".equals(producto.getTipoProd())) producto.setTipoProd("V");
     }
 
@@ -475,6 +688,10 @@ public class CatalogoBean implements Serializable {
             return dto.getCodEmp().trim();
         }
         return "01";
+    }
+
+    private static int largo(String s) {
+        return s == null ? 0 : s.trim().length();
     }
 
     private static boolean vacio(String s) {
@@ -540,7 +757,7 @@ public class CatalogoBean implements Serializable {
         if (pagina < 1) pagina = 1;
         return pagina;
     }
-
+ 
     public int getDesde() { return getTotalItems() == 0 ? 0 : (getPagina() - 1) * tamPagina + 1; }
     public int getHasta() { return Math.min(getPagina() * tamPagina, getTotalItems()); }
 

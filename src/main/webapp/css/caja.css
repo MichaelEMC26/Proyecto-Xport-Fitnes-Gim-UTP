@@ -100,3 +100,9 @@
 
 @media(max-width:1000px){.cj-grid{grid-template-columns:1fr}.cj-botones{flex-direction:row;flex-wrap:wrap}.cj-botones .cj-btn{flex:1 1 180px}}
 @media(max-width:720px){.cj-main{padding:12px}.cj-campos,.cj-montos,.cj-totales{grid-template-columns:1fr}.cj-cabecera{grid-template-columns:1fr 1fr}}
+
+/* Cierre de caja pedido por un turno del día anterior: botón para continuar con la apertura de hoy */
+.cj-continuar{flex-wrap:wrap;margin-bottom:16px}
+.cj-continuar span{flex:1;min-width:220px}
+.cj-continuar-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;background:#102653;color:#fff;font-weight:700;font-size:13px;text-decoration:none}
+.cj-continuar-btn:hover{background:#1B3A7A;color:#fff}

@@ -158,6 +158,7 @@ public class SuscripcionMembresiaBean implements Serializable {
             reg.setNombreMembresia(plan.getNombreMembresia());
             reg.setFrecuencia(plan.getFrecuencia());
             reg.setDiasLimite(plan.getDiasLimite());
+            reg.setToleranciaPago(plan.getToleranciaPago());
             reg.setTarifa(plan.getTarifa());
             duracionTexto = textoDuracion(plan);
         }
@@ -264,6 +265,7 @@ public class SuscripcionMembresiaBean implements Serializable {
             MembresiaDTO plan = getFacade().ListaMembresiaXCodF(codigo == null ? "" : codigo.trim());
             if (plan == null) {
                 suscripcion.setDiasLimite(0);
+                suscripcion.setToleranciaPago(0);
                 suscripcion.setTarifa(0);
                 mensaje(FacesMessage.SEVERITY_WARN, "No existe la membresia " + codigo);
                 return false;
@@ -272,6 +274,7 @@ public class SuscripcionMembresiaBean implements Serializable {
             s.setCodigoM(codigo.trim());
             s.setNombreMembresia(!vacio(nombre) ? nombre.trim() : plan.getNombreMembresia());
             s.setDiasLimite(plan.getDiasLimite());
+            s.setToleranciaPago(plan.getToleranciaPago());
             duracionTexto = textoDuracion(plan);
             s.setFrecuencia(plan.getFrecuencia());
             s.setTarifa(plan.getTarifa());

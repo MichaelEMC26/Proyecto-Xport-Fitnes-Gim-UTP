@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="#{request.contextPath}/css/gastos.css" />
     <link rel="stylesheet" href="#{request.contextPath}/css/productos-dashboard.css" />
     <link rel="stylesheet" href="#{request.contextPath}/css/catalogo.css" />
-    <link rel="stylesheet" href="#{request.contextPath}/css/formas-pago.css?v=20261122-3" />
+    <link rel="stylesheet" href="#{request.contextPath}/css/formas-pago.css?v=20261201-2" />
     <link rel="stylesheet" href="#{request.contextPath}/css/punto-venta.css?v=20261123-1" />
     
     
@@ -1421,7 +1421,18 @@
                 </div>
             </div>
 
-            <div class="fp-principal">
+            <!-- Dos pestañas que bordean la elección de la forma de pago:
+                 CONTADO = formas de pago (una o varias: pago mixto); CRÉDITO = fecha de vencimiento y monto a crédito.
+                 La condición de la venta es la de la última pestaña elegida (js/formas-pago.js). -->
+            <div class="fp-pestanas" role="tablist">
+                <button type="button" class="fp-pestana activo" id="fpTabContado" role="tab" aria-selected="true" data-cond="contado">
+                    <i class="fa-solid fa-money-bill-wave"></i> Contado <small>Formas de pago</small>
+                </button>
+                <button type="button" class="fp-pestana" id="fpTabCredito" role="tab" aria-selected="false" data-cond="credito">
+                    <i class="fa-solid fa-calendar-days"></i> Crédito <small>Fecha de vencimiento</small>
+                </button>
+            </div>
+            <div class="fp-principal fp-contenedor" data-cond="contado" id="fpContenedor">
                 <!-- Formas de pago ACTIVAS: FormasPagoVentaBean -> PuntoVentaFACADE.ListaFormasPagoActivoF (sp_ListaFormasPagoActivo)
                      data-m = clave única, data-tipo = panel que se muestra, data-id = IDFormaPago -->
                 <div class="fp-menu" id="fpMenu">
@@ -1528,10 +1539,13 @@
                         </div>
                     </div>
 
-                    <!-- Crédito / Deuda (IDFormaPago "06"): fecha de vencimiento y CondPago = "Credito" -->
+                    <!-- Pestaña CRÉDITO (Crédito/Deuda, IDFormaPago "06"): monto = total - lo pagado al contado,
+                         fecha de vencimiento y CondPago = "Credito". Se registra en Cuentas por Cobrar. -->
                     <div class="fp-panel" id="fp-credito">
-                        <label>MONTO :</label>
-                        <input class="fp-monto" data-m="credito" type="number" step="0.01" min="0" value="0.00" />
+                        <div class="fp-credito-resumen" id="fpCreditoResumen"></div>
+                        <label>MONTO A CRÉDITO :</label>
+                        <input class="fp-monto" data-m="credito" type="number" step="0.01" min="0" value="0.00" readonly="readonly"
+                               title="Se calcula solo: total menos lo pagado al contado" />
                         <div class="fp-extra fp-credito-fecha">
                             <label for="fpFechaVenc">Fecha de vencimiento del crédito
                                 <input id="fpFechaVenc" type="date" />
@@ -1566,7 +1580,7 @@
                     <button type="button" id="fpBtnCalc" title="Calculadora">🧮</button>
                 </div>
                 <div class="fp-campo fp-saldo" style="min-width:250px">
-                    <label for="fpSaldo">SALDO (VUELTO):</label><input id="fpSaldo" readonly="readonly" value="0.00" />
+                    <label for="fpSaldo" id="fpSaldoLbl">SALDO (VUELTO):</label><input id="fpSaldo" readonly="readonly" value="0.00" />
                 </div>
             </div>
 
@@ -1605,7 +1619,7 @@
 </div>
     </ui:define>
     <ui:define name="scripts">
-<script type="text/javascript" src="#{request.contextPath}/js/formas-pago.js?v=20261122-3"></script>
+<script type="text/javascript" src="#{request.contextPath}/js/formas-pago.js?v=20261201-3"></script>
 <script type="text/javascript">
 /*
  * Puente con PuntoVentaBean (ajax de Jakarta Faces): llamar("Grabar" | "Cargar" | "Eliminar" | "Listar", datos)
@@ -2784,9 +2798,10 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             // Ventana FORMAS DE PAGO: la venta se registra solo al presionar Aceptar
+            // Cobro de membresía: el crédito vence según la tolerancia de pago del plan (no editable)
             FormasPago.abrir(calcularTotal(), function (pago) {
                 registrarVenta(lista, pago);
-            });
+            }, opcionesPagoMembresia());
         });
     }
 
@@ -3106,6 +3121,16 @@ document.addEventListener("DOMContentLoaded", function () {
      * (cantidad 1, precio = total de la suscripción) y los datos del socio a la pestaña Cliente,
      * como frm_Facturacion con OpcRegC = 1. El servidor vuelve a armar la línea con los datos de la BD.
      */
+    /** Suscripción que se está cobrando (con su toleranciaPago), o null en una venta normal. */
+    let suscripcionEnCobro = null;
+
+    /** { diasCreditoFijo } si el carrito tiene la membresía en cobro; undefined en una venta normal. */
+    function opcionesPagoMembresia() {
+        const s = suscripcionEnCobro;
+        if (!s || !carrito.some(function (it) { return String(it.productoId) === String(s.productoId); })) return undefined;
+        return { diasCreditoFijo: Math.max(1, Number(s.toleranciaPago) || 0) };   // tolerancia 0 = 1 día
+    }
+
     function cargarSuscripcionParaCobrar() {
         let s = null;
         try {
@@ -3114,6 +3139,7 @@ document.addEventListener("DOMContentLoaded", function () {
             s = null;
         }
         if (!s) return;
+        suscripcionEnCobro = s;
         productos.push({ id: s.productoId, nombre: s.descripcion, codigo: s.productoId, precio: Number(s.precio),
                          costo: 0, stock: 1, categoria: "Membresía", marca: "", suscripcion: s.nro });
         carrito = [{ productoId: s.productoId, talla: "", cantidad: 1, precio: Number(s.precio) }];

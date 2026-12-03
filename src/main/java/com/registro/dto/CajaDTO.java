@@ -13,44 +13,51 @@ import java.sql.Timestamp;
  */
 public class CajaDTO {
     
- LocalDateTime FechaTurno; 
- LocalDateTime FechaCaja; 
- String HoraIni; 
- int CodResp; 
- double MontoInicial;
- double VentaDia;  
- double VentaContado; 
- double VentaCredito;  
- double VentaEfectivo; 
- double VentaDeposito;
- double TotalPagos; 
- double TotalGastos;
- double TotalIngEfectivo; 
- String HoraCierre;
- String EstadoCaja; 
- double EfectivoActual; 
- String Turno;
- String CodEmp; 
- int UsuarioMod;
- String AcuentaPago;
+ private LocalDateTime FechaTurno; 
+ private LocalDateTime FechaCaja; 
+ private String HoraIni; 
+ private int CodResp; 
+ private double MontoInicial;
+ private double VentaDia;  
+ private double VentaContado; 
+ private double VentaCredito;  
+ private double VentaEfectivo; 
+ private double VentaDeposito;
+ private double TotalPagos; 
+ private double TotalGastos;
+ private double TotalIngEfectivo; 
+ private String HoraCierre;
+ private String EstadoCaja; 
+ private double EfectivoActual; 
+ private String Turno;
+ private String CodEmp; 
+ private int UsuarioMod;
+ private String AcuentaPago;
  
- String Nombres;
- String NomTurno;
- int idAperturaCierre;
- double Monto;
+ private String Nombres;
+ private String NomTurno;
+ private int idAperturaCierre;
+ private double Monto;
  
-String Cobro_ID;
-String Cliente_ID;
-String RazonSocial;
-String NroRegistro;
-LocalDateTime FechaEmi;
-String TipoDocumento;
-String NroDocumento;
+private String Cobro_ID;
+private String Cliente_ID;
+private String RazonSocial;
+private String NroRegistro;
+private LocalDateTime FechaEmi;
+private String TipoDocumento;
+private String NroDocumento;
                 
-int NroDias;
-double SaldoCredito;
-double CondicionCredito; 
-LocalDateTime FechaVenc;
+private int NroDias;
+private double SaldoCredito;
+private double CondicionCredito; 
+private LocalDateTime FechaVenc;
+
+private double VentaNotaCred;
+private double VentaAnulada;
+private int TotDctosAnul;
+private double PagoVirtual;
+private double VentaTarjeta;
+private double VentaTarjetaCom;
 
 /** Ticket de cierre: quien cerró la caja (UsuarioMod). Nombres = responsable. */
 String Cajero;
@@ -185,5 +192,23 @@ public void setEmpresaDireccion(String EmpresaDireccion){this.EmpresaDireccion =
  
 public String getEmpresaTelefono(){return EmpresaTelefono;}
 public void setEmpresaTelefono(String EmpresaTelefono){this.EmpresaTelefono = EmpresaTelefono;}
+
+public double getVentaNotaCred(){return VentaNotaCred;}
+public void setVentaNotaCred(double VentaNotaCred){this.VentaNotaCred = VentaNotaCred;}
+
+public double getVentaAnulada(){return VentaAnulada;}
+public void setVentaAnulada(double VentaAnulada){this.VentaAnulada = VentaAnulada;}
+
+public int getTotDctosAnul(){return TotDctosAnul;}
+public void setTotDctosAnul(int TotDctosAnul){this.TotDctosAnul = TotDctosAnul;}
+
+public double getPagoVirtual(){return PagoVirtual;}
+public void setPagoVirtual(double PagoVirtual){this.PagoVirtual = PagoVirtual;}
+
+public double getVentaTarjeta(){return VentaTarjeta;}
+public void setVentaTarjeta(double VentaTarjeta){this.VentaTarjeta = VentaTarjeta;}
+
+public double getVentaTarjetaCom(){return VentaTarjetaCom;}
+public void setVentaTarjetaCom(double VentaTarjetaCom){this.VentaTarjetaCom = VentaTarjetaCom;}
 
 }

@@ -6,106 +6,160 @@ package com.registro.dto;
 
 /**
  *
- ALTER   PROCEDURE [dbo].[sp_InsertAperturaCierreCaja]  
- @FechaTurno datetime,  
- @FechaCaja datetime,  
- @HoraIni varchar(21),  
- @CodResp int,  
- @MontoInicial money,  
- @VentaDia money,  
- @VentaContado money,  
- @VentaCredito money,  
- @VentaEfectivo money,  
- @VentaDeposito money,  
- @TotalPagos money,  
- @TotalGastos money,  
- @TotalIngEfectivo money,  
- @HoraCierre varchar(20),  
- @EstadoCaja varchar(2),  
- @EfectivoActual money,  
- @Turno varchar(2),  
- @CodEmp varchar(2),  
- @UsuarioMod int  
-AS  
+ 
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_InsertAperturaCierreCaja')
+BEGIN
+DROP PROC sp_InsertAperturaCierreCaja
+   END
+GO 
+CREATE   PROCEDURE [dbo].[sp_InsertAperturaCierreCaja]  
+ @CodEmp varchar(2),
+ @FechaTurno datetime,   
+ @FechaCaja datetime,    
+ @HoraIni varchar(21),    
+ @CodResp int,    
+ @MontoInicial money,    
+ @VentaDia money,    
+ @VentaContado money,    
+ @VentaCredito money,    
+ @VentaEfectivo money,    
+ @VentaDeposito money,    
+ @TotalPagos money,    
+ @TotalGastos money,    
+ @TotalIngEfectivo money,    
+ @HoraCierre varchar(20),    
+ @EstadoCaja varchar(2),    
+ @EfectivoActual money,    
+ @Turno varchar(2),    
+ @VentaNotaCred money,
+ @VentaAnulada money,
+ @TotDctosAnul int,
+ @PagoVirtual money,
+ @VentaTarjeta money,
+ @VentaTarjetaCom  money
+    
+AS    
+BEGIN    
+SET NOCOUNT ON    
+SET XACT_ABORT ON    
+BEGIN TRY    
+  BEGIN TRANSACTION    
+    
+  INSERT INTO AperturaCierreCaja([CodEmp],[FechaTurno],[FechaCaja],[HoraIni],[CodResp],[MontoInicial],[VentaDia],[VentaContado],
+	                              [VentaCredito],[VentaEfectivo],[VentaDeposito],[TotalPagos],[TotalGastos],[TotalIngEfectivo],
+	                              [HoraCierre],[EstadoCaja],[EfectivoActual],[Turno],[VentaNotaCred],[VentaAnulada],[TotDctosAnul],
+								  [PagoVirtual],[VentaTarjeta],[VentaTarjetaCom])    
+  VALUES (@CodEmp, @FechaTurno, @FechaCaja, @HoraIni, @CodResp, @MontoInicial, @VentaDia, @VentaContado, @VentaCredito,    
+          @VentaEfectivo, @VentaDeposito, @TotalPagos, @TotalGastos, @TotalIngEfectivo, @HoraCierre, @EstadoCaja,    
+          @EfectivoActual, @Turno, @VentaNotaCred,@VentaAnulada,@TotDctosAnul,
+								  @PagoVirtual,@VentaTarjeta,@VentaTarjetaCom)    
+    
+  --DECLARE @idAperturaCierre int    
+  --SELECT @idAperturaCierre = (SELECT MAX(idAperturaCierre) FROM AperturaCierreCaja    
+  --                            WHERE CodEmp = @CodEmp AND FechaTurno = @FechaTurno)    
+    
+  --EXEC sp_InsertTempMovimientoDia_Almacen @FechaTurno, @CodEmp, @idAperturaCierre, @HoraIni, @Turno    
+    
+  COMMIT TRANSACTION    
+  SELECT 0 AS RESULT    
+END TRY    
+BEGIN CATCH    
+  IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;    
+  THROW;    
+END CATCH    
+END    
+  
+GO
+
+  
+IF EXISTS(SELECT * FROM SYSOBJECTS WHERE TYPE = 'P' AND NAME ='sp_UpdateAperturaCierreCaja')
+BEGIN
+DROP PROC sp_UpdateAperturaCierreCaja
+   END
+GO   
+CREATE   PROCEDURE sp_UpdateAperturaCierreCaja     
+ @idAperturaCierre INT,     
+ @CodEmp varchar (2),   
+ @FechaTurno datetime,   
+ @FechaCaja datetime,            
+ @CodResp int,      
+ @MontoInicial money,      
+ @VentaDia money,    
+ @VentaContado money,    
+ @VentaCredito money,    
+ @VentaEfectivo money,    
+ @VentaDeposito money,    
+ @TotalPagos money,      
+ @TotalGastos money,      
+ @TotalIngEfectivo money,      
+ @HoraCierre varchar (20),      
+ @EstadoCaja varchar (2),      
+ @EfectivoActual money,      
+ @Turno varchar (2),    
+ @VentaNotaCred money,
+ @VentaAnulada money,
+ @TotDctosAnul int,
+ @PagoVirtual money,
+ @VentaTarjeta money,
+ @VentaTarjetaCom  money      
+as      
+  
 BEGIN  
 SET NOCOUNT ON  
 SET XACT_ABORT ON  
-BEGIN TRY  
-  BEGIN TRANSACTION  
   
-  INSERT INTO AperturaCierreCaja  
-  VALUES (@FechaTurno, @FechaCaja, @HoraIni, @CodResp, @MontoInicial, @VentaDia, @VentaContado, @VentaCredito,  
-          @VentaEfectivo, @VentaDeposito, @TotalPagos, @TotalGastos, @TotalIngEfectivo, @HoraCierre, @EstadoCaja,  
-          @EfectivoActual, @Turno, @CodEmp, @UsuarioMod)  
-  
-  --DECLARE @idAperturaCierre int  
-  --SELECT @idAperturaCierre = (SELECT MAX(idAperturaCierre) FROM AperturaCierreCaja  
-  --                            WHERE CodEmp = @CodEmp AND FechaTurno = @FechaTurno)  
-  
-  --EXEC sp_InsertTempMovimientoDia_Almacen @FechaTurno, @CodEmp, @idAperturaCierre, @HoraIni, @Turno  
-  
-  COMMIT TRANSACTION  
-  SELECT 0 AS RESULT  
-END TRY  
-BEGIN CATCH  
-  IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;  
-  THROW;  
-END CATCH  
-END  
-
-GO
-
--- Movimiento de Caja: monto cobrado a cuenta entre fechas y por turno  
-ALTER   PROCEDURE sp_ListaAcuentaPagoXFechasXTurno -- '01','13/03/2018','13/03/2018','2'  
-@CodEmp varchar(2),  
-@FechaIni datetime,  
-@FechaFin datetime,  
-@Turno varchar(2)  
-AS  
-SELECT AcuentaPago = SUM(ISNULL(dcxc.ACuenta, 0))  
-FROM dbo.DetalleCtasXCobrar dcxc  
-INNER JOIN dbo.CtasXCobrar cxc ON dcxc.Cobro_ID = cxc.Cobro_ID  
-INNER JOIN dbo.AperturaCierreCaja acc ON dcxc.UsuarioMod = acc.UsuarioMod  
-WHERE dcxc.FechaAmortizacion BETWEEN @FechaIni AND @FechaFin  
-  AND acc.Turno = @Turno  
-  AND cxc.CodEmp = @CodEmp  
-
-GO
-
+  BEGIN TRY  
+  BEGIN TRANSACTION      
+      
+ IF EXISTS (SELECT 1            
+       FROM AperturaCierreCaja            
+       WHERE idAperturaCierre=@idAperturaCierre            
+         AND CodEmp=@CodEmp                  
+         AND FechaTurno=@FechaTurno            
+         AND Turno=@Turno)          
+ BEGIN            
+          
+--EXEC sp_UpdateTempMovimientoDia_Almacen @FechaTurno,@CodEmp,@Turno      
     
-ALTER  proc sp_ListaAperturaCierreCajaAbierto--'01','01'            
-@CodEmp varchar(2)           
-              
-as              
-select [idAperturaCierre],[FechaTurno],[FechaCaja],[HoraIni],[CodResp],[MontoInicial],[VentaDia],  
-    [VentaContado],[VentaCredito],[VentaEfectivo],[VentaDeposito],[TotalPagos],[TotalGastos],  
-    [TotalIngEfectivo],[HoraCierre],[EstadoCaja],[EfectivoActual],[Turno],[CodEmp]  
-from dbo.AperturaCierreCaja where CodEmp=@CodEmp and EstadoCaja='A'        
+UPDATE AperturaCierreCaja     
+SET MontoInicial=@MontoInicial,VentaDia=@VentaDia,    
+    VentaContado=@VentaContado,VentaCredito=@VentaCredito,VentaEfectivo=@VentaEfectivo,    
+    VentaDeposito=@VentaDeposito,TotalPagos=@TotalPagos,TotalGastos=@TotalGastos,    
+    TotalIngEfectivo=@TotalIngEfectivo,HoraCierre=@HoraCierre,EstadoCaja=@EstadoCaja,      
+    EfectivoActual=@EfectivoActual,Turno=@Turno,VentaNotaCred=@VentaNotaCred,VentaAnulada=@VentaAnulada,
+	TotDctosAnul=@TotDctosAnul,PagoVirtual=@PagoVirtual,VentaTarjeta=@VentaTarjeta,VentaTarjetaCom=@VentaTarjetaCom     
+WHERE idAperturaCierre=@idAperturaCierre    
     
+ UPDATE dbo.Cabecera_Ventas SET Dia='C'      
+   WHERE CodEmp=@CodEmp              
+     AND FechaTurno=@FechaTurno       
+     AND Turno=@Turno        
+         
+  UPDATE dbo.Registro_de_Compra SET Dia='C'      
+   WHERE CodEmp=@CodEmp              
+     AND FechaIngreso=@FechaTurno       
+     AND Turno=@Turno       
+         
+  UPDATE dbo.GastosDiversos SET Dia='C'      
+   WHERE CodEmp=@CodEmp              
+     AND FechaTurno=@FechaTurno       
+     AND Turno=@Turno             
+      
+ END    
+ COMMIT TRANSACTION  
+  RETURN 0  
+  END TRY  
+  
+  BEGIN CATCH  
+  IF @@TRANCOUNT >0  
+  BEGIN  
+    ROLLBACK TRANSACTION  
+ END  
+    RETURN -1  
+  END CATCH  
+ END  
   
 GO
-  
-ALTER  proc sp_ListaAperturaCierreCajaXFechaTurno--'01','14/03/2016'      
-@CodEmp varchar(2),      
-@FechaTurno datetime      
-      
-as      
-      
-select CodResp,Nombres,Turno,NomTurno=' '+(CASE Turno WHEN '1'THEN '1ER'      
-      WHEN '2'THEN '2DO'      
-      WHEN '3'THEN '3ER'      
-      WHEN '4'THEN '4TO'      
-      WHEN '5'THEN '5TO'      
-      WHEN '6'THEN '6TO'      
-      WHEN '7'THEN '7MO'      
-      WHEN '8'THEN '8VO'      
-             ELSE'9NO' END)+' '+'TURNO'+' '+Nombres      
-from dbo.AperturaCierreCaja acc
-INNER JOIN dbo.Personal p ON CodResp=Personal_ID     
-where acc.CodEmp=@CodEmp      
-  and FechaTurno=@FechaTurno      
-      
-
 GO
 
   
@@ -298,7 +352,13 @@ BEGIN
            TotalPagos       = CAST(ISNULL(acc.TotalPagos, 0)     AS DECIMAL(12,2)),
            TotalGastos      = CAST(ISNULL(acc.TotalGastos, 0)    AS DECIMAL(12,2)),
            TotalIngEfectivo    = CAST(ISNULL(acc.TotalIngEfectivo, 0)  AS DECIMAL(12,2)),
-           EfectivoActual   = CAST(ISNULL(acc.EfectivoActual, 0) AS DECIMAL(12,2))
+           EfectivoActual   = CAST(ISNULL(acc.EfectivoActual, 0) AS DECIMAL(12,2)),
+           VentaNotaCred    = CAST(ISNULL(acc.VentaNotaCred, 0)   AS DECIMAL(12,2)),
+           VentaAnulada     = CAST(ISNULL(acc.VentaAnulada, 0)    AS DECIMAL(12,2)),
+           TotDctosAnul     = ISNULL(acc.TotDctosAnul, 0),
+           PagoVirtual      = CAST(ISNULL(acc.PagoVirtual, 0)     AS DECIMAL(12,2)),
+           VentaTarjeta     = CAST(ISNULL(acc.VentaTarjeta, 0)    AS DECIMAL(12,2)),
+           VentaTarjetaCom  = CAST(ISNULL(acc.VentaTarjetaCom, 0) AS DECIMAL(12,2))
       FROM dbo.AperturaCierreCaja acc
       LEFT JOIN dbo.Empresa e    ON e.Codigo_Emp = acc.CodEmp
       LEFT JOIN dbo.Personal pr  ON pr.Personal_ID = acc.CodResp

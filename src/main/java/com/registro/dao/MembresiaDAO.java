@@ -542,6 +542,7 @@ public class MembresiaDAO {
                 plan.setIDFrecuencia(rs.getInt("IDFrecuencia"));
                 plan.setFrecuencia(rs.getString("Frecuencia"));
                 plan.setEstado(rs.getString("Estado"));
+                plan.setToleranciaPago(rs.getInt("ToleranciaPago"));
 
                 lista.add(plan);
             }
@@ -599,6 +600,7 @@ public class MembresiaDAO {
                 plan.setIDFrecuencia(rs.getInt("IDFrecuencia"));
                 plan.setFrecuencia(rs.getString("Frecuencia"));
                 plan.setEstado(rs.getString("Estado"));
+                plan.setToleranciaPago(rs.getInt("ToleranciaPago"));
             }
         }
         catch(SQLException ex)
@@ -733,7 +735,7 @@ public class MembresiaDAO {
         try
         {
             cnn = ConexionBD.obtenerConexion();
-            String sql = "{call sp_InsertMembresia(?,?,?,?,?,?,?,?,?,?)}";
+            String sql = "{call sp_InsertMembresia(?,?,?,?,?,?,?,?,?,?,?)}";
             cs = cnn.prepareCall(sql);
             
             cs.setString(1, membresia.getCodigoM());
@@ -746,6 +748,7 @@ public class MembresiaDAO {
             cs.setDouble(8, membresia.getTarifa());
             cs.setString(9, membresia.getEstado());
             cs.setInt(10, membresia.getIDFrecuencia());
+            cs.setInt(11, membresia.getToleranciaPago());
             
             int FilasAfectadas = cs.executeUpdate();
             if(FilasAfectadas > 0) ResultadoExitoso = true;
@@ -780,7 +783,7 @@ public class MembresiaDAO {
         try
         {
             cnn = ConexionBD.obtenerConexion();
-            String sql = "{call sp_UpdateMembresia(?,?,?,?,?,?,?,?,?,?)}";
+            String sql = "{call sp_UpdateMembresia(?,?,?,?,?,?,?,?,?,?,?)}";
             cs = cnn.prepareCall(sql);
             
             cs.setString(1, membresia.getCodigoM());
@@ -793,6 +796,7 @@ public class MembresiaDAO {
             cs.setDouble(8, membresia.getTarifa());
             cs.setString(9, membresia.getEstado());
             cs.setInt(10, membresia.getIDFrecuencia());
+            cs.setInt(11, membresia.getToleranciaPago());
             
             int FilasAfectadas = cs.executeUpdate();
             if(FilasAfectadas > 0) ResultadoExitoso = true;

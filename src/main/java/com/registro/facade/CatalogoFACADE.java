@@ -101,4 +101,9 @@ public class CatalogoFACADE {
     {
         return dao.Elim_Producto(productos);
     }
+    
+    public boolean UpdateProductosCategoriaMarcaF(CatalogoDTO productos)
+    {
+        return dao.UpdateProductosCategoriaMarca(productos);
+    }
 }
