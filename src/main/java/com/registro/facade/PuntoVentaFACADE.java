@@ -2,6 +2,7 @@ package com.registro.facade;
 
 import com.registro.config.ConexionBD;
 import com.registro.dao.PuntoVentaDAO;
+import com.registro.dto.ComprobanteVentaDTO;
 import com.registro.dto.PuntoVentaDTO;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -67,6 +68,11 @@ public class PuntoVentaFACADE {
     public PuntoVentaDTO ListaVentaXPedidoF(String codEmp, String pedidoId) { return dao.ListaVentaXPedido(codEmp, pedidoId); }
 
     public List<PuntoVentaDTO> ListaDetalleVentaXPedidoF(String pedidoId) { return dao.ListaDetalleVentaXPedido(pedidoId); }
+
+    /** Filas del comprobante impreso de la venta (ticket 80 mm / A4), una por producto. */
+    public List<ComprobanteVentaDTO> Reporte_TicketVentaF(String codEmp, String pedidoId) {
+        return dao.Reporte_TicketVenta(codEmp, pedidoId);
+    }
 
     public List<PuntoVentaDTO> Reporte_TicketCierreCajaF(String codEmp, int idAperturaCierre) {
         return dao.Reporte_TicketCierreCaja(codEmp, idAperturaCierre);

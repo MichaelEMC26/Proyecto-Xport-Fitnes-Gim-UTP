@@ -63,14 +63,22 @@ public class PortalClienteBean implements Serializable {
     /** Botón Ingresar. */
     public String ingresar() {
         error = "";
-        String c = correo == null ? "" : correo.trim();
-        String k = clave == null ? "" : clave.trim();
+        String c = limpiar(correo).toLowerCase(Locale.ROOT);
+        String k = limpiar(clave).replaceAll("\\s", "");
         if (c.isEmpty() || k.isEmpty()) {
             error = "Ingrese su correo y su contraseña (código de socio).";
             return null;
         }
-        if (!cargar(c, k)) {
+        // Cliente_ID es CHAR(8): si el socio escribe el código sin los ceros de la izquierda, se completa.
+        boolean ok = cargar(c, k);
+        if (!ok && error.isEmpty() && k.matches("\\d{1,7}")) {
+            k = String.format("%8s", k).replace(' ', '0');
+            ok = cargar(c, k);
+        }
+        if (!ok) {
             if (error.isEmpty()) error = "Correo o contraseña incorrectos.";
+            // Solo para diagnóstico en el log de Tomcat: el correo y el largo del código (nunca el código).
+            System.err.println("[PortalCliente] Ingreso rechazado: correo=" + c + " largoCodigo=" + k.length());
             clave = null;
             return null;
         }
@@ -82,6 +90,15 @@ public class PortalClienteBean implements Serializable {
         ec.getSessionMap().put(SESION_CORREO, c);
         clave = null;
         return null;
+    }
+
+    /**
+     * Quita espacios normales e invisibles que agregan algunos teclados de celular o el copiar/pegar
+     * (espacio duro U+00A0, espacios de ancho cero U+200B..U+200D, U+2060 y BOM U+FEFF).
+     */
+    private static String limpiar(String s) {
+        if (s == null) return "";
+        return s.replaceAll("[\\u00A0\\u200B-\\u200D\\u2060\\uFEFF]", "").trim();
     }
 
     /** Valida correo + código y arma la información del portal. */

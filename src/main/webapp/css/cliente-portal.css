@@ -92,6 +92,7 @@ footer{text-align:center;color:var(--suave);font-size:.82rem;padding:0 16px 28px
 .login-caja p{color:var(--suave);font-size:.9rem;margin-bottom:18px}
 .login-caja label{display:block;font-size:.82rem;font-weight:600;color:var(--suave);margin:12px 0 6px}
 .login-caja input{width:100%;padding:11px 12px;border:1px solid var(--borde);border-radius:10px;background:var(--fondo);color:var(--texto);font:inherit}
+.login-caja input.clave-oculta{-webkit-text-security:disc;text-security:disc}
 .login-caja input:focus{outline:2px solid var(--azul-2);border-color:var(--azul-2)}
 .login-caja .btn-ingresar{width:100%;margin-top:20px;padding:12px;border:0;border-radius:10px;background:var(--azul);color:#fff;font-weight:700;font-size:1rem}
 .login-caja .btn-ingresar:hover{filter:brightness(1.08)}

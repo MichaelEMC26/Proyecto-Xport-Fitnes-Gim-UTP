@@ -2,6 +2,7 @@ package com.registro.dao;
 
 import com.registro.config.ConexionBD;
 import com.registro.dto.ClienteDTO;
+import com.registro.dto.ComprobanteVentaDTO;
 import com.registro.dto.PuntoVentaDTO;
 import java.sql.CallableStatement;
 import java.sql.Connection;
@@ -11,6 +12,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -440,6 +442,67 @@ public class PuntoVentaDAO {
             throw new IllegalStateException("No se pudo leer el detalle de la venta: " + ex.getMessage(), ex);
         }
         return lista;
+    }
+
+    /**
+     * Comprobante impreso de la venta (ticket de 80 mm y A4): sp_Reporte_TicketVenta, el mismo del ticket del
+     * WinForm (frm_TicketVenta). Una fila por producto con la empresa, la venta y el cliente repetidos.
+     */
+    public List<ComprobanteVentaDTO> Reporte_TicketVenta(String codEmp, String pedidoId) {
+        List<ComprobanteVentaDTO> lista = new ArrayList<>();
+        DateTimeFormatter formato = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        try (Connection cn = ConexionBD.obtenerConexion();
+             CallableStatement cs = cn.prepareCall("{call sp_Reporte_TicketVenta(?,?)}")) {
+            cs.setString(1, codEmp);
+            cs.setString(2, pedidoId);
+            try (ResultSet rs = cs.executeQuery()) {
+                while (rs.next()) {
+                    ComprobanteVentaDTO c = new ComprobanteVentaDTO();
+                    c.setEmpresaRazon(texto(rs, "EmpresaRazon"));
+                    c.setEmpresaComercial(texto(rs, "EmpresaComercial"));
+                    c.setEmpresaRuc(texto(rs, "EmpresaRuc"));
+                    c.setEmpresaDireccion(texto(rs, "EmpresaDireccion"));
+                    c.setEmpresaTelefono(texto(rs, "EmpresaTelefono"));
+                    c.setTipoDocumento(texto(rs, "TipoDocumento"));
+                    c.setPedidoId(texto(rs, "Pedido_ID"));
+                    // NroSerie + '-' + Nro_Documento. La nota de venta no tiene número propio (se graba
+                    // "001-00000000"): su número es el pedido, igual que en el historial del Punto de Venta.
+                    String comp = texto(rs, "Comprobante");
+                    c.setComprobante(sinNumero(comp) ? c.getPedidoId() : comp);
+                    Timestamp fh = rs.getTimestamp("FechaHora");
+                    if (fh == null) fh = rs.getTimestamp("Fecha");
+                    c.setFechaHora(fh == null ? "" : fh.toLocalDateTime().format(formato));
+                    String doc = texto(rs, "ClienteDoc");
+                    c.setClienteDoc("01".equals(doc) ? "" : doc);          // "01" = cliente general
+                    c.setCliente(texto(rs, "Cliente"));
+                    c.setClienteDireccion(texto(rs, "ClienteDireccion"));
+                    c.setCondPago(texto(rs, "CondPago"));
+                    c.setFormaPago(texto(rs, "FormaPago"));
+                    c.setSubTotal(numero(rs, "SubTotal"));
+                    c.setIgv(numero(rs, "IGV"));
+                    c.setTotal(numero(rs, "Total"));
+                    c.setMontoLetras(texto(rs, "MontoLetras"));
+                    c.setCajero(texto(rs, "Cajero"));
+                    c.setProductoId(texto(rs, "Producto_ID"));
+                    c.setDescripcion(texto(rs, "Descripcion"));
+                    c.setCantidad(numero(rs, "Cantidad"));
+                    c.setPrecioUnitario(numero(rs, "PrecioUnitario"));
+                    c.setImporte(numero(rs, "Importe"));
+                    lista.add(c);
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("No se pudo leer el comprobante de la venta: " + ex.getMessage(), ex);
+        }
+        return lista;
+    }
+
+    /** true si el comprobante no tiene número: vacío, "-" o con el correlativo en ceros ("001-00000000"). */
+    private static boolean sinNumero(String comprobante) {
+        String c = limpio(comprobante);
+        int guion = c.lastIndexOf('-');
+        String nro = guion >= 0 ? c.substring(guion + 1).trim() : c;
+        return nro.replace("0", "").isEmpty();
     }
 
     /** Ticket de cierre de caja (sp_Reporte_TicketCierreCaja). Antes tenía el mismo nombre que la búsqueda por código de barras. */

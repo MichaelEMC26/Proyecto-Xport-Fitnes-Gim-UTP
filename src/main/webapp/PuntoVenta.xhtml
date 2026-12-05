@@ -657,6 +657,50 @@
             color: #fff;
         }
 
+        /* ===== Cuadro "Imprimir" del comprobante (modelo ModeloImpresion.jpg) ===== */
+        .pv-print { width: min(100%, 520px); padding: 0; overflow: hidden; }
+        .pv-print-head {
+            display: flex; align-items: center; gap: 10px;
+            padding: 18px 20px; border-bottom: 1px solid #e8ecf1;
+        }
+        .pv-print-head h2 { flex: 1; margin: 0; font-size: 17px; color: #0f172a; }
+        .pv-print-head .fa-print { color: #0f172a; font-size: 17px; }
+        .pv-print-x {
+            border: 0; background: transparent; color: #64748b; font-size: 18px;
+            width: 32px; height: 32px; border-radius: 6px; cursor: pointer;
+        }
+        .pv-print-x:hover { background: #f1f5f9; }
+        .pv-print-body { padding: 18px 20px 20px; }
+        .pv-print-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .pv-print-opcion {
+            display: flex; flex-direction: column; align-items: center; gap: 6px;
+            padding: 22px 10px 18px; border: 1px solid #d6dce5; border-radius: 10px;
+            background: #fff; color: #0f172a; cursor: pointer; font: inherit;
+            transition: border-color .15s, background .15s;
+        }
+        .pv-print-opcion:hover { background: #f8fafc; }
+        .pv-print-opcion:focus-visible, .pv-print-opcion.activa {
+            outline: none; border: 2px solid #2563eb; background: #eff6ff; padding: 21px 9px 17px;
+        }
+        .pv-print-opcion i { font-size: 34px; color: #2563eb; margin-bottom: 6px; }
+        .pv-print-opcion strong { font-size: 15px; }
+        .pv-print-opcion span { font-size: 12.5px; color: #64748b; }
+        .pv-tecla {
+            display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 4px;
+            border: 1px solid #cbd5e1; border-radius: 4px; background: #fff;
+            font-size: 11px; font-weight: 700; line-height: 17px; color: #475569; text-align: center;
+        }
+        .pv-print-pdf {
+            display: flex; justify-content: center; align-items: center; gap: 6px;
+            margin: 18px auto 0; border: 0; background: transparent; cursor: pointer;
+            color: #2563eb; font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline;
+        }
+        .pv-print-pdf:hover { color: #1d4ed8; }
+        .pv-print-aviso { margin: 12px 0 0 !important; text-align: center; font-size: 11.5px !important; }
+        .pv-topbar button:disabled { opacity: .5; cursor: not-allowed; }
+        .pv-history-acciones button.pv-btn-imprimir { color: #1d4ed8; border-color: #93c5fd; }
+        .pv-history-acciones button.pv-btn-imprimir:hover { background: #eff6ff; }
+
         .pv-size-options {
             display: flex;
             flex-wrap: wrap;
@@ -1088,6 +1132,10 @@
                 <button type="button" id="btnHistorialVentas">
                     <i class="fa-solid fa-receipt"></i> Ventas del turno
                 </button>
+
+                <button type="button" id="btnImprimirUltima" disabled="disabled" title="Grabe una venta para imprimir su comprobante">
+                    <i class="fa-solid fa-print"></i> Imprimir
+                </button>
             </div>
 
             <div class="pv-topbar-right">
@@ -1394,6 +1442,41 @@
         </div>
     </div>
     </div>
+
+<!-- MODAL IMPRIMIR COMPROBANTE: Ticket 80 mm / A4 / PDF (ComprobanteVentaServlet, /reportes/comprobante.pdf) -->
+<div class="pv-modal-backdrop"
+     id="pvModalImprimir"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="pvTituloImprimir">
+    <div class="pv-modal pv-print">
+        <div class="pv-print-head">
+            <i class="fa-solid fa-print" aria-hidden="true"></i>
+            <h2 id="pvTituloImprimir">Imprimir comprobante</h2>
+            <button type="button" class="pv-print-x" data-cerrar="pvModalImprimir" aria-label="Cerrar">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="pv-print-body">
+            <div class="pv-print-opciones">
+                <button type="button" class="pv-print-opcion activa" id="pvImprimirTicket" data-formato="ticket">
+                    <i class="fa-solid fa-receipt" aria-hidden="true"></i>
+                    <strong>Formato Ticket</strong>
+                    <span>Rollo de 80 mm <kbd class="pv-tecla">T</kbd></span>
+                </button>
+                <button type="button" class="pv-print-opcion" id="pvImprimirA4" data-formato="a4">
+                    <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+                    <strong>Formato A4</strong>
+                    <span>Hoja completa <kbd class="pv-tecla">A</kbd></span>
+                </button>
+            </div>
+            <button type="button" class="pv-print-pdf" id="pvImprimirPdf">
+                <i class="fa-solid fa-download" aria-hidden="true"></i> Descargar en PDF <kbd class="pv-tecla">P</kbd>
+            </button>
+            <p class="pv-print-aviso">El comprobante se abre en una pestaña nueva: use el botón imprimir del visor (Ctrl + P).</p>
+        </div>
+    </div>
+</div>
 
 <!-- ===== Ventana FORMAS DE PAGO (plantilla formas_de_pago.html; lógica en js/formas-pago.js) ===== -->
 <div id="fpOverlay">
@@ -2920,6 +3003,9 @@ document.addEventListener("DOMContentLoaded", function () {
             mostrarFeedback(r.mensaje
                 + (pago.condPago === "Credito" ? " · Crédito, vence " + pago.fechaVencimiento : "")
                 + (pago.vuelto > 0 ? " · Vuelto " + formatoDinero(pago.vuelto) : ""));
+            // Comprobante: Formato Ticket / Formato A4 / Descargar en PDF (como frm_Facturacion)
+            recordarUltimaVenta(r.pedido, r.documento);
+            abrirImpresion(r.pedido, r.documento);
         }).catch(function (e) {
             ponerGrabando(false);
             mostrarFeedback(e.message);
@@ -2991,6 +3077,12 @@ document.addEventListener("DOMContentLoaded", function () {
             if (eraLaEditada) salirEdicion(false);
             aplicarProductos(r.productos);
             if (eraLaEditada) limpiarVenta(); else renderizarProductos();
+            // La venta eliminada ya no se puede reimprimir desde la barra superior
+            if (ultimaVenta ? ultimaVenta.pedido === String(pedido).trim() : false) {
+                ultimaVenta = null;
+                botonImprimirUltima.disabled = true;
+                botonImprimirUltima.title = "Grabe una venta para imprimir su comprobante";
+            }
             mostrarFeedback(r.mensaje);
             mostrarHistorial();
         }).catch(function (e) {
@@ -3059,6 +3151,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 const acciones = document.createElement("td");
                 const caja = document.createElement("div");
                 caja.className = "pv-history-acciones";
+                const bImp = crearBoton("Imprimir", "pv-btn-imprimir", function () {
+                    cerrarModal("pvModalVentas");
+                    abrirImpresion(v.pedido, v.documento);
+                });
+                caja.appendChild(bImp);
                 const bMod = crearBoton("Modificar", "pv-btn-modificar", function () { cargarVentaParaModificar(v.pedido); });
                 const bEli = crearBoton("Eliminar", "pv-btn-eliminar", function () { eliminarVenta(v.pedido, v.documento); });
                 if (v.impreso) {
@@ -3079,6 +3176,92 @@ document.addEventListener("DOMContentLoaded", function () {
             const p = document.createElement("p");
             p.textContent = e.message;
             contenedor.appendChild(p);
+        });
+    }
+
+    /* ======================================================================================
+     *  Impresión del comprobante (modelo ModeloImpresion.jpg): /reportes/comprobante.pdf
+     *  Formato Ticket [T] y Formato A4 [A] abren el PDF en una pestaña nueva para imprimirlo;
+     *  Descargar en PDF [P] descarga el A4. Esc o la X cierran el cuadro.
+     * ====================================================================================== */
+    const modalImprimir = document.getElementById("pvModalImprimir");
+    const botonImprimirUltima = document.getElementById("btnImprimirUltima");
+    let ventaImpresion = null;      // { pedido, documento } del comprobante que se va a imprimir
+    let ultimaVenta = null;         // última venta grabada (botón Imprimir de la barra superior)
+
+    function urlComprobante(formato, descargar) {
+        return contexto + "/reportes/comprobante.pdf?pedido=" + encodeURIComponent(ventaImpresion.pedido)
+            + "&amp;formato=" + formato + (descargar ? "&amp;descargar=1" : "");
+    }
+
+    function abrirImpresion(pedido, documento) {
+        if (!pedido) return;
+        ventaImpresion = { pedido: String(pedido).trim(), documento: documento || "" };
+        document.getElementById("pvTituloImprimir").textContent =
+            "Imprimir " + (documento ? documento.toUpperCase() : "VENTA N° " + ventaImpresion.pedido);
+        marcarFormato("ticket");
+        abrirModal("pvModalImprimir");
+        document.getElementById("pvImprimirTicket").focus();
+    }
+
+    /** La última venta grabada se puede reimprimir con el botón Imprimir de la barra superior. */
+    function recordarUltimaVenta(pedido, documento) {
+        if (!pedido) return;
+        ultimaVenta = { pedido: String(pedido).trim(), documento: documento || "" };
+        if (botonImprimirUltima) {
+            botonImprimirUltima.disabled = false;
+            botonImprimirUltima.title = "Imprimir " + (documento || "la venta N° " + ultimaVenta.pedido);
+        }
+    }
+
+    function marcarFormato(formato) {
+        modalImprimir.querySelectorAll(".pv-print-opcion").forEach(function (b) {
+            b.classList.toggle("activa", b.getAttribute("data-formato") === formato);
+        });
+    }
+
+    function imprimirComo(formato) {
+        if (!ventaImpresion) return;
+        cerrarModal("pvModalImprimir");
+        if (formato === "pdf") {
+            const a = document.createElement("a");
+            a.href = urlComprobante("a4", true);
+            a.download = "";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        } else {
+            const w = window.open(urlComprobante(formato, false), "_blank");
+            if (!w) alert("El navegador bloqueó la ventana emergente. Permita las ventanas emergentes de este sitio para imprimir.");
+        }
+        enfocarLector();
+    }
+
+    if (modalImprimir) {
+        document.getElementById("pvImprimirTicket").addEventListener("click", function () { imprimirComo("ticket"); });
+        document.getElementById("pvImprimirA4").addEventListener("click", function () { imprimirComo("a4"); });
+        document.getElementById("pvImprimirPdf").addEventListener("click", function () { imprimirComo("pdf"); });
+        modalImprimir.querySelectorAll(".pv-print-opcion").forEach(function (b) {
+            b.addEventListener("focus", function () { marcarFormato(b.getAttribute("data-formato")); });
+        });
+        // Teclas rápidas solo con el cuadro abierto (antes que el lector de código de barras)
+        window.addEventListener("keydown", function (e) {
+            if (!modalImprimir.classList.contains("show") || e.ctrlKey || e.altKey || e.metaKey) return;
+            const tecla = e.key.toLowerCase();
+            const accion = { t: "ticket", a: "a4", p: "pdf" }[tecla];
+            if (accion) imprimirComo(accion);
+            else if (e.key === "Escape") cerrarModal("pvModalImprimir");
+            else if (e.key === "ArrowLeft") document.getElementById("pvImprimirTicket").focus();
+            else if (e.key === "ArrowRight") document.getElementById("pvImprimirA4").focus();
+            else return;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
+    }
+
+    if (botonImprimirUltima) {
+        botonImprimirUltima.addEventListener("click", function () {
+            if (ultimaVenta) abrirImpresion(ultimaVenta.pedido, ultimaVenta.documento);
         });
     }
 

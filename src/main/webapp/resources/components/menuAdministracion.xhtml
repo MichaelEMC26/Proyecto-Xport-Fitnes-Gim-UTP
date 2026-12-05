@@ -4,7 +4,8 @@
     Submenú ADMINISTRACIÓN del menú lateral (lo incluye menuLateral.xhtml debajo de Almacén con
     <nav:menuAdministracion opcion="..."/>). Gastos, que antes era una opción suelta, pasa aquí.
     La opción activa la indica cada página con <ui:param name="menuOpcion" .../>: gastos (gastos.xhtml),
-    informeCaja (InformeCajaDiario.xhtml), ventasIngresos (VentasIngresos.xhtml), cuentasCobrar (CuentasXCobrar.xhtml).
+    informeCaja (InformeCajaDiario.xhtml), ventasIngresos (VentasIngresos.xhtml), cuentasCobrar (CuentasXCobrar.xhtml),
+    creditosPendientes (CreditosPendientes.xhtml: Ver Créditos Pendientes, primera opción de Cuentas por Cobrar).
     Registrar Gastos, Cuentas por Cobrar y Cuentas por Pagar todavía no tienen páginas:
     se muestran como "Próximamente".
 -->
@@ -16,8 +17,8 @@
     <cc:attribute name="opcion" type="java.lang.String" default=""/>
 </cc:interface>
 <cc:implementation>
-    <li class="menu-desplegable #{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos' or cc.attrs.opcion eq 'cuentasCobrar' ? 'abierto' : ''}" id="menuAdministracion">
-        <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuAdministracion')" aria-expanded="#{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos' or cc.attrs.opcion eq 'cuentasCobrar'}">
+    <li class="menu-desplegable #{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos' or cc.attrs.opcion eq 'cuentasCobrar' or cc.attrs.opcion eq 'creditosPendientes' ? 'abierto' : ''}" id="menuAdministracion">
+        <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuAdministracion')" aria-expanded="#{cc.attrs.opcion eq 'gastos' or cc.attrs.opcion eq 'informeCaja' or cc.attrs.opcion eq 'ventasIngresos' or cc.attrs.opcion eq 'cuentasCobrar' or cc.attrs.opcion eq 'creditosPendientes'}">
             <i class="fa-solid fa-briefcase"></i><span>Administración</span>
             <i class="fa-solid fa-chevron-down flecha-submenu"></i>
         </a>
@@ -34,14 +35,14 @@
                 </ul>
             </li>
 
-            <!-- Cuentas por Cobrar: Cobranzas por Fechas (CuentasXCobrar.xhtml) -->
-            <li class="menu-desplegable #{cc.attrs.opcion eq 'cuentasCobrar' ? 'abierto' : ''}" id="menuCuentasCobrar">
-                <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuCuentasCobrar')" aria-expanded="#{cc.attrs.opcion eq 'cuentasCobrar'}">
+            <!-- Cuentas por Cobrar: Ver Créditos Pendientes (CreditosPendientes.xhtml) y Cobranzas por Fechas (CuentasXCobrar.xhtml) -->
+            <li class="menu-desplegable #{cc.attrs.opcion eq 'cuentasCobrar' or cc.attrs.opcion eq 'creditosPendientes' ? 'abierto' : ''}" id="menuCuentasCobrar">
+                <a href="#" class="menu-enlace" onclick="toggleSubmenu(event, 'submenuCuentasCobrar')" aria-expanded="#{cc.attrs.opcion eq 'cuentasCobrar' or cc.attrs.opcion eq 'creditosPendientes'}">
                     <i class="fa-solid fa-hand-holding-dollar"></i><span>Cuentas por Cobrar</span><i class="fa-solid fa-chevron-down flecha-submenu"></i>
                 </a>
                 <ul class="submenu-interno" id="submenuCuentasCobrar">
+                    <li class="#{cc.attrs.opcion eq 'creditosPendientes' ? 'submenu-activo' : ''}"><h:link outcome="/CreditosPendientes.xhtml"><i class="fa-solid fa-list"></i><span>Ver Créditos Pendientes</span></h:link></li>
                     <li class="#{cc.attrs.opcion eq 'cuentasCobrar' ? 'submenu-activo' : ''}"><h:link outcome="/CuentasXCobrar.xhtml"><i class="fa-solid fa-hand-holding-dollar"></i><span>Cobranzas por Fechas</span></h:link></li>
-                    <li class="menu-proximamente"><span class="enlace-proximamente" title="Próximamente"><i class="fa-solid fa-list"></i><span>Ver Créditos Pendientes</span><small></small></span></li>
                     <li class="menu-proximamente"><span class="enlace-proximamente" title="Próximamente"><i class="fa-solid fa-pen-to-square"></i><span>Actualizar Créditos</span><small></small></span></li>
                 </ul>
             </li>

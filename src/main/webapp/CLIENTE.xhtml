@@ -16,7 +16,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Xport Fitness Gym | Mi membresía</title>
-    <link rel="stylesheet" href="#{request.contextPath}/css/cliente-portal.css?v=20261201-1" />
+    <link rel="stylesheet" href="#{request.contextPath}/css/cliente-portal.css?v=20261204-1" />
 </h:head>
 <h:body>
 
@@ -41,12 +41,17 @@
             <p>Ingrese con el correo que registró en el gimnasio.</p>
 
             <label for="pcCorreo">Usuario (correo)</label>
+            <!-- Sin autocomplete "username"/"current-password": el navegador rellenaba estos campos con el
+                 usuario y la clave guardados del PERSONAL (login.xhtml del mismo dominio) y el socio no podía entrar.
+                 El código va en un campo de texto (no password) oculto con CSS, así el gestor de claves no lo toca. -->
             <h:inputText id="pcCorreo" value="#{portalClienteBean.correo}" a:type="email"
-                         a:autocomplete="username" a:placeholder="correo@ejemplo.com" a:autofocus="autofocus" />
+                         a:autocomplete="off" a:autocapitalize="none" a:spellcheck="false"
+                         a:placeholder="correo@ejemplo.com" a:autofocus="autofocus" />
 
             <label for="pcClave">Contraseña</label>
-            <h:inputSecret id="pcClave" value="#{portalClienteBean.clave}"
-                           a:autocomplete="current-password" a:placeholder="Su código de socio" />
+            <h:inputText id="pcClave" value="#{portalClienteBean.clave}" styleClass="clave-oculta"
+                         a:autocomplete="off" a:autocapitalize="none" a:spellcheck="false"
+                         a:placeholder="Su código de socio" />
 
             <h:commandButton value="Ingresar" action="#{portalClienteBean.ingresar}" styleClass="btn-ingresar" />
 

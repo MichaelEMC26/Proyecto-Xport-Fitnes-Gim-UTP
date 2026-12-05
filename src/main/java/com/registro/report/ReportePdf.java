@@ -38,11 +38,22 @@ public final class ReportePdf {
 
     public static void enviar(HttpServlet servlet, HttpServletResponse response, String plantilla,
                               String archivo, Map<String, Object> parametros, Collection<?> datos) throws IOException {
+        enviar(servlet, response, plantilla, archivo, parametros, datos, false);
+    }
+
+    /**
+     * Igual que {@link #enviar(HttpServlet, HttpServletResponse, String, String, Map, Collection)}; con
+     * descargar = true el navegador guarda el PDF (attachment) en vez de abrirlo en la pestaña.
+     * Para que el reporte salga en una sola hoja del largo justo (ticket de 80 mm), el servlet pone
+     * JRParameter.IS_IGNORE_PAGINATION = true en los parámetros.
+     */
+    public static void enviar(HttpServlet servlet, HttpServletResponse response, String plantilla, String archivo,
+                              Map<String, Object> parametros, Collection<?> datos, boolean descargar) throws IOException {
         try {
             byte[] pdf = JasperExportManager.exportReportToPdf(
                     JasperFillManager.fillReport(compilada(plantilla), parametros, new JRBeanCollectionDataSource(datos)));
             response.setContentType("application/pdf");
-            response.setHeader("Content-Disposition", "inline; filename=\"" + archivo + "\"");
+            response.setHeader("Content-Disposition", (descargar ? "attachment" : "inline") + "; filename=\"" + archivo + "\"");
             response.setContentLength(pdf.length);
             response.getOutputStream().write(pdf);
         } catch (Exception e) {
